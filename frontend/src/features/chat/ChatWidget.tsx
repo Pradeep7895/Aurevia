@@ -1,20 +1,24 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Maximize2, Minus, Sparkles, X } from 'lucide-react'
+import { Maximize2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 
-import { BrandMonogram } from '@/components/brand-logo'
-import { Button } from '@/components/ui/button'
-import { useChat } from '@/features/chat/useChat'
+import { AssistantMark } from '@/features/chat/assistant-mark'
 import { ChatView } from '@/features/chat/ChatView'
+import { useChat } from '@/features/chat/useChat'
 import { BRAND } from '@/lib/brand'
+import { cn } from '@/lib/utils'
 
-/** Floating assistant available on every guest page with smooth slide-in / fade animations. */
+const EASE = [0.2, 0.8, 0.2, 1] as const
+
+/** Floating assistant on guest pages: a round launcher that opens a panel growing out of it. */
 export function ChatWidget() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const chat = useChat()
   if (pathname.startsWith('/assistant') || pathname.startsWith('/checkout')) return null
+
+  const name = BRAND.products.intelligence.name
 
   return (
     <>
@@ -23,103 +27,94 @@ export function ChatWidget() {
           <motion.section
             key="chat-widget"
             aria-label="Booking assistant"
-            initial={{ opacity: 0, y: 35, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 28, scale: 0.95 }}
-            transition={{
-              duration: 0.45,
-              ease: [0.16, 1, 0.3, 1],
-            }}
-            className="fixed inset-x-3 bottom-3 sm:inset-x-auto sm:right-4 sm:bottom-4 z-50 flex h-[min(650px,calc(100dvh-1.5rem))] w-auto sm:w-[420px] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-border/70 bg-background shadow-2xl backdrop-blur-sm"
+            initial={{ opacity: 0, scale: 0.92, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.32, ease: EASE } }}
+            exit={{ opacity: 0, scale: 0.95, y: 10, transition: { duration: 0.18, ease: EASE } }}
+            className="bg-background fixed inset-x-3 bottom-3 z-50 flex h-[min(660px,calc(100dvh-1.5rem))] origin-bottom-right flex-col overflow-hidden rounded-2xl border shadow-[0_30px_80px_rgba(9,32,29,0.30)] sm:inset-x-auto sm:right-5 sm:bottom-24 sm:h-[min(640px,calc(100dvh-8rem))] sm:w-[400px]"
           >
-            {/* Header */}
-            <header className="bg-primary text-primary-foreground flex items-center justify-between px-4 py-3 shadow-sm select-none">
-              <div className="flex items-center gap-2.5">
-                <div className="relative flex items-center justify-center">
-                  <BrandMonogram className="size-8" />
-                  <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex size-2.5 rounded-full bg-emerald-400 border border-primary" />
-                  </span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight font-display">
-                    <span>{BRAND.products.intelligence.name}</span>
-                    <Sparkles className="size-3 text-brand-gold opacity-95" />
-                  </div>
-                  <div className="text-[11px] opacity-85 leading-none">
-                    Search, compare &amp; book stays
-                  </div>
+            <header className="dark:bg-card flex items-center justify-between gap-3 bg-[#09201D] px-4 py-3.5 text-[#F0E8D7] select-none">
+              <div className="flex min-w-0 items-center gap-3">
+                <AssistantMark className="size-9" />
+                <div className="min-w-0">
+                  <p className="truncate font-[family-name:var(--font-display)] text-[17px] leading-tight">
+                    {name}
+                  </p>
+                  <p className="truncate text-xs text-[#A6B8AF]">
+                    Finds, compares and books hotels for you
+                  </p>
                 </div>
               </div>
-              <div className="flex items-center gap-0.5">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-primary-foreground size-8 rounded-lg hover:bg-white/15 transition-colors"
-                  onClick={() => setOpen(false)}
-                  title="Minimize assistant (conversation kept)"
-                  aria-label="Minimize assistant"
-                >
-                  <Minus className="size-4" />
-                </Button>
-                <Button
-                  asChild
-                  variant="ghost"
-                  size="icon"
-                  className="text-primary-foreground size-8 rounded-lg hover:bg-white/15 transition-colors"
+              <div className="flex items-center gap-1">
+                <Link
+                  to="/assistant"
                   title="Open full screen"
                   aria-label="Open full screen"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-[#F0E8D7]/80 transition-colors hover:bg-white/10 hover:text-[#F0E8D7]"
                 >
-                  <Link to="/assistant">
-                    <Maximize2 className="size-4" />
-                  </Link>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-primary-foreground size-8 rounded-lg hover:bg-white/15 transition-colors"
+                  <Maximize2 className="size-4" />
+                </Link>
+                <button
+                  type="button"
                   onClick={() => setOpen(false)}
-                  title="Close assistant"
+                  title="Close (conversation kept)"
                   aria-label="Close assistant"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-[#F0E8D7]/80 transition-colors hover:bg-white/10 hover:text-[#F0E8D7] sm:hidden"
                 >
                   <X className="size-4" />
-                </Button>
+                </button>
               </div>
             </header>
-
-            {/* Chat Body */}
             <ChatView chat={chat} compact />
           </motion.section>
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {!open && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.85, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.85, y: 15 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed right-4 bottom-20 z-40 lg:bottom-6"
-          >
-            <Button
-              onClick={() => setOpen(true)}
-              className="group relative h-12 rounded-full px-5 shadow-xl transition-all duration-300 hover:shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-2.5 font-medium"
-              aria-label={`Open ${BRAND.products.intelligence.name}`}
-            >
-              <div className="relative flex size-5 items-center justify-center">
-                <Sparkles className="size-4 text-brand-gold transition-transform duration-300 group-hover:rotate-12" />
-                <span className="absolute -top-1 -right-1 flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
-                </span>
-              </div>
-              <span>{BRAND.products.intelligence.name}</span>
-            </Button>
-          </motion.div>
+      {/* Launcher: stays put and turns into the close control while the panel is open (hidden under the full-width panel on phones). */}
+      <div
+        className={cn(
+          'group fixed right-5 bottom-20 z-50 flex items-center gap-3 lg:bottom-6',
+          open && 'max-sm:hidden',
         )}
-      </AnimatePresence>
+      >
+        {!open ? (
+          <span className="bg-card pointer-events-none hidden translate-x-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium opacity-0 shadow-sm transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 sm:block">
+            Ask Aurevia
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? 'Close assistant' : `Open ${name}`}
+          aria-expanded={open}
+          className="focus-visible:ring-brand-gold relative size-14 rounded-full shadow-[0_12px_30px_rgba(9,32,29,0.35)] transition-[transform,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-95 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[0_16px_36px_rgba(9,32,29,0.42)]"
+        >
+          <AnimatePresence initial={false} mode="popLayout">
+            {open ? (
+              <motion.span
+                key="close"
+                initial={{ rotate: -90, scale: 0.6, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                exit={{ rotate: 90, scale: 0.6, opacity: 0 }}
+                transition={{ duration: 0.22, ease: EASE }}
+                className="ring-brand-gold/35 absolute inset-0 flex items-center justify-center rounded-full bg-[#09201D] text-[#D8BC83] ring-1"
+              >
+                <X className="size-6" />
+              </motion.span>
+            ) : (
+              <motion.span
+                key="mark"
+                initial={{ rotate: 90, scale: 0.6, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                exit={{ rotate: -90, scale: 0.6, opacity: 0 }}
+                transition={{ duration: 0.22, ease: EASE }}
+                className="absolute inset-0"
+              >
+                <AssistantMark className="size-full" spin />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </button>
+      </div>
     </>
   )
 }

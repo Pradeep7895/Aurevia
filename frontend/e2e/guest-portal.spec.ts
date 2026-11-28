@@ -1,10 +1,7 @@
-import { expect, test } from '@playwright/test'
-import {
-  ACCOUNTS,
-  assertNoHorizontalOverflow,
-  attachErrorCollector,
-  signIn,
-} from './helpers'
+import { expect, type Page, test } from '@playwright/test'
+import { ACCOUNTS, assertNoHorizontalOverflow, attachErrorCollector, signIn } from './helpers'
+
+const mainNav = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 
 function futureISO(daysFromNow: number): string {
   const d = new Date()
@@ -20,12 +17,12 @@ test.describe('Phase 4 - Guest Portal E2E', () => {
     await page.goto('/')
 
     await expect(page).toHaveTitle(/AUREVIA/)
-    await expect(page.getByText('AUREVIA STAYS')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Stays near you, booked in minutes.' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Explore', exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'AUREVIA', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /^Hotels in Goa/ })).toBeVisible()
+    await expect(mainNav(page).getByRole('link', { name: 'Find hotels' })).toBeVisible()
+    await expect(
+      page.locator('header').getByRole('link', { name: 'AUREVIA', exact: true }),
+    ).toBeVisible()
 
-    // Scroll check compacts floating navbar cleanly
     await page.evaluate(() => window.scrollTo(0, 200))
     await assertNoHorizontalOverflow(page)
     expect(errors).toEqual([])
@@ -39,12 +36,12 @@ test.describe('Phase 4 - Guest Portal E2E', () => {
     await expect(page).toHaveURL(/\/$/)
 
     // Clicking AUREVIA logo stays on guest discovery home
-    await page.getByRole('link', { name: 'Explore', exact: true }).click()
+    await mainNav(page).getByRole('link', { name: 'Find hotels' }).click()
     await expect(page).toHaveURL(/\/search/)
-    await page.getByRole('link', { name: 'AUREVIA', exact: true }).click()
+    await page.locator('header').getByRole('link', { name: 'AUREVIA', exact: true }).click()
     await expect(page).toHaveURL(/\/$/)
 
-    // Destination search from HomePage Popular destinations -> Jaipur
+    // Destination search from the HomePage city tiles -> Jaipur
     const ci = futureISO(24)
     const co = futureISO(26)
     await page.goto(`/search?place=Jaipur&lat=26.9239&lng=75.8267&ci=${ci}&co=${co}&rooms=2`)
@@ -54,7 +51,9 @@ test.describe('Phase 4 - Guest Portal E2E', () => {
     await expect(cards.first()).toBeVisible()
 
     // Test wishlist toggle on first card and verify in /wishlist
-    const saveBtn = page.getByRole('button', { name: /Save to wishlist|Remove from wishlist/ }).first()
+    const saveBtn = page
+      .getByRole('button', { name: /Save to wishlist|Remove from wishlist/ })
+      .first()
     const initiallySaved = (await saveBtn.getAttribute('aria-pressed')) === 'true'
     if (!initiallySaved) {
       await saveBtn.click()
@@ -67,7 +66,10 @@ test.describe('Phase 4 - Guest Portal E2E', () => {
 
     // Clean up wishlist if we added it during the test
     if (!initiallySaved) {
-      await page.getByRole('button', { name: /^Remove / }).first().click()
+      await page
+        .getByRole('button', { name: /^Remove / })
+        .first()
+        .click()
     }
     expect(errors).toEqual([])
   })
@@ -109,9 +111,7 @@ test.describe('Phase 4 - Guest Portal E2E', () => {
     }
 
     // Agree to hotel house rules & policy checkbox
-    await page
-      .getByLabel('I agree to the hotel’s house rules and the cancellation policy.')
-      .click()
+    await page.getByLabel('I agree to the hotel’s house rules and the cancellation policy.').click()
 
     // Submit checkout -> opens MockPaymentDialog -> click Pay (test)
     await page.locator('button[type="submit"]').click()

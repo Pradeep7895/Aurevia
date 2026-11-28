@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -53,7 +53,9 @@ beforeEach(() => {
   )
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [], unread: 0 }), { status: 200 })),
+    vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ items: [], unread: 0 }), { status: 200 })),
   )
 })
 
@@ -64,41 +66,38 @@ afterEach(() => {
   useAuthStore.setState({ status: 'anonymous', user: null, accessToken: null })
 })
 
-describe('PublicLayout floating capsule navbar', () => {
-  it('renders rounded-full floating capsule and compacts smoothly on scroll', () => {
+describe('PublicLayout navbar', () => {
+  it('renders a fixed bar that gains a border once the page scrolls', () => {
     useAuthStore.setState({ status: 'authenticated', user: makeGuest() })
     const { container } = renderLayout('/')
 
-    const header = container.querySelector('header')
-    const capsule = header?.firstElementChild as HTMLElement
-    const main = container.querySelector('main')
-    expect(header).toHaveClass('fixed', 'top-0', 'left-0', 'w-full', 'z-40')
-    expect(capsule).toHaveClass('rounded-full', 'border', 'h-12')
-    expect(main).not.toHaveClass('pt-16')
+    const header = container.querySelector('header') as HTMLElement
+    expect(header).toHaveClass('fixed', 'top-0', 'left-0', 'w-full', 'z-40', 'border-transparent')
 
-    expect(screen.getByRole('link', { name: 'Explore' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Assistant' })).toBeInTheDocument()
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+    expect(nav.getByRole('link', { name: 'Find hotels' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Assistant' })).toBeInTheDocument()
 
     act(() => {
       Object.defineProperty(window, 'scrollY', { value: 120, writable: true, configurable: true })
       fireEvent.scroll(window)
     })
-
-    expect(capsule).toHaveClass('h-11')
+    expect(header).toHaveClass('border-border')
 
     act(() => {
       Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
       fireEvent.scroll(window)
     })
-
-    expect(capsule).toHaveClass('h-12')
+    expect(header).toHaveClass('border-transparent')
   })
 
-  it('adds top clearance to main on inner pages so floating navbar does not overlap content', () => {
-    const { container } = renderLayout('/search')
-    const main = container.querySelector('main')
-    expect(main).toHaveClass('pt-16')
+  it('clears the fixed bar on every page', () => {
+    for (const path of ['/', '/search']) {
+      const { container, unmount } = renderLayout(path)
+      expect(container.querySelector('main')).toHaveClass('pt-16')
+      unmount()
+    }
   })
 
   it('cleans up scroll listener on unmount', () => {
