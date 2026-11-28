@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+asyncpg://hms:hms@localhost:5432/hms
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET: ci-only-secret
+      RUN_INTEGRATION: "1"
+      S3_ENDPOINT: http://localhost:8333
+      S3_PUBLIC_URL: http://localhost:8333
+      S3_ACCESS_KEY: hmsstorage
+      S3_SECRET_KEY: hmsstorage-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      # GitHub service containers can't be built, so build our PostGIS + pgvector image here.
+      - name: Start Postgres (PostGIS + pgvector)
+        working-directory: .
+        run: |
+          docker build -t hms-postgres:16 docker/postgres
+          docker run -d --name pg -p 5432:5432 \
+            -e POSTGRES_USER=hms -e POSTGRES_PASSWORD=hms -e POSTGRES_DB=hms \
+            -v "$PWD/docker/postgres/init:/docker-entrypoint-initdb.d:ro" \
+            hms-postgres:16
+          for i in $(seq 1 60); do
+            docker exec pg pg_isready -U hms -d hms && break
+            sleep 1
+          done
+
+      - name: Start S3 storage (SeaweedFS)
+        working-directory: .
+        run: |
+          docker run -d --name storage -p 8333:8333 -p 9333:9333 \
+            -v "$PWD/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:latest server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+          for i in $(seq 1 60); do
+            echo s3.bucket.list | docker exec -i storage weed shell -master=localhost:9333 >/dev/null 2>&1 && break
+            sleep 2
+          done
+          echo s3.bucket.create -name hms | docker exec -i storage weed shell -master=localhost:9333
+          echo s3.bucket.create -name hms-private | docker exec -i storage weed shell -master=localhost:9333
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app tests
+      - run: uv run pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build

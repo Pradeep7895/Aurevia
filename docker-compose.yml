@@ -1,0 +1,121 @@
+# Local development stack.
+#   docker compose up --build
+# App:       http://localhost:5173
+# API docs:  http://localhost:8000/api/docs
+# Mailpit:   http://localhost:8025   (dev inbox)
+# Storage:   http://localhost:8333   (S3 API, SeaweedFS)
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+asyncpg://hms:hms@postgres:5432/hms
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT: http://storage:8333
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+
+services:
+  postgres:
+    build: ./docker/postgres
+    image: hms-postgres:16
+    environment:
+      POSTGRES_USER: hms
+      POSTGRES_PASSWORD: hms
+      POSTGRES_DB: hms
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hms -d hms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible object storage (photos, documents, PDFs). Dev keys live in docker/seaweedfs/s3.json.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "127.0.0.1:${STORAGE_PORT:-8833}:8333"
+    volumes:
+      - storagedata:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  storage-setup:
+    image: chrislusf/seaweedfs:latest
+    depends_on:
+      - storage
+    entrypoint: >
+      /bin/sh -c "
+      until echo 's3.bucket.list' | weed shell -master=storage:9333 >/dev/null 2>&1; do sleep 2; done;
+      echo s3.bucket.create -name $${BUCKET} | weed shell -master=storage:9333 || true;
+      echo s3.bucket.create -name $${BUCKET}-private | weed shell -master=storage:9333 || true;
+      echo 'bucket ready'"
+    environment:
+      BUCKET: ${S3_BUCKET:-hms}
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8825}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-8826}:1025"
+
+  api:
+    build: ./backend
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app"
+    env_file:
+      - path: .env
+        required: false
+    environment: *backend-env
+    ports:
+      - "${API_PORT:-8800}:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+      - ./backend/tests:/app/tests
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./backend
+    command: arq --watch app app.workers.worker.WorkerSettings
+    env_file:
+      - path: .env
+        required: false
+    environment: *backend-env
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules # keep the container's Linux node_modules
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  storagedata:

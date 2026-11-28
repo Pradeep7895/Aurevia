@@ -1,0 +1,18 @@
+{
+  "identities": [
+    {
+      "name": "hms-dev",
+      "credentials": [
+        {
+          "accessKey": "hmsstorage",
+          "secretKey": "hmsstorage-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    },
+    {
+      "name": "anonymous",
+      "actions": ["Read:hms"]
+    }
+  ]
+}

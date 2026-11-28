@@ -1,0 +1,35 @@
+from fastapi import APIRouter
+
+from app.api.v1 import (
+    admin,
+    admin_hotels,
+    auth,
+    bookings,
+    chat,
+    health,
+    hotel_manage,
+    hotel_ops,
+    hotels,
+    me_extras,
+    payments,
+    reference,
+    reviews,
+)
+
+api_router = APIRouter()
+for module in (
+    health,
+    auth,
+    reference,
+    hotels,
+    reviews,
+    bookings,
+    payments,
+    me_extras,
+    hotel_manage,
+    hotel_ops,
+    admin_hotels,
+    admin,
+    chat,
+):
+    api_router.include_router(module.router)
