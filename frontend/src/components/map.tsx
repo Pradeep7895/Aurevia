@@ -103,9 +103,7 @@ export function HotelMap({
   fit?: boolean
 }) {
   const pref = useThemeStore((s) => s.preference)
-  const dark =
-    pref === 'dark' ||
-    (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  const dark = pref === 'dark'
   const fitPoints = useMemo(() => points.filter((p) => p.kind !== 'landmark'), [points])
   const center: [number, number] = points[0] ? [points[0].lat, points[0].lng] : [22.5, 79]
 

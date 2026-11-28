@@ -132,6 +132,13 @@
   }
 }
 
+:root::view-transition-old(root),
+:root::view-transition-new(root) {
+  /* The theme toggle drives this with a clip-path circle; switch off the default crossfade. */
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 .aurevia-map-dark .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%) saturate(85%);
 }

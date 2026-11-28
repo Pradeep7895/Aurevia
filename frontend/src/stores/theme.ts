@@ -1,25 +1,21 @@
 import { create } from 'zustand'
 
-export type ThemePreference = 'light' | 'dark' | 'system'
+export type ThemePreference = 'light' | 'dark'
 const STORAGE_KEY = 'hms-theme'
 
+// A saved choice wins; first visit (or an old "system" value) follows the OS once, then sticks.
 function readPreference(): ThemePreference {
   try {
     const v = localStorage.getItem(STORAGE_KEY)
-    if (v === 'light' || v === 'dark' || v === 'system') return v
+    if (v === 'light' || v === 'dark') return v
   } catch {
-    /* storage unavailable (private mode) - fall back to system */
+    /* storage unavailable (private mode) */
   }
-  return 'system'
-}
-
-function systemPrefersDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 export function applyTheme(pref: ThemePreference) {
-  const dark = pref === 'dark' || (pref === 'system' && systemPrefersDark())
-  document.documentElement.classList.toggle('dark', dark)
+  document.documentElement.classList.toggle('dark', pref === 'dark')
 }
 
 interface ThemeState {

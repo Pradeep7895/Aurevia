@@ -1,8 +1,8 @@
-import { MessageSquare, Plus, Sparkles } from 'lucide-react'
+import { MessageSquare, Plus } from 'lucide-react'
 import { useEffect } from 'react'
 
-import { BrandMonogram } from '@/components/brand-logo'
 import { Button } from '@/components/ui/button'
+import { AssistantMark } from '@/features/chat/assistant-mark'
 import { useChat } from '@/features/chat/useChat'
 import { ChatView } from '@/features/chat/ChatView'
 import { BRAND } from '@/lib/brand'
@@ -22,7 +22,7 @@ export function AssistantPage() {
   )
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-4rem)] w-full max-w-[1800px] gap-4 px-4 py-4 sm:px-6 lg:px-10 md:grid-cols-[260px_1fr]">
+    <div className="mx-auto grid h-[calc(100dvh-4rem)] w-full max-w-[1800px] gap-4 px-4 py-4 sm:px-6 md:grid-cols-[260px_1fr] lg:px-10">
       <aside className="hidden flex-col gap-2 md:flex">
         <Button onClick={chat.reset} variant="outline" className="justify-start gap-2">
           <Plus className="size-4" /> New chat
@@ -53,16 +53,16 @@ export function AssistantPage() {
         className="bg-card flex min-h-0 flex-col overflow-hidden rounded-2xl border shadow-sm"
         aria-label="Booking assistant"
       >
-        <header className="border-b px-4 py-3 flex items-center justify-between">
+        <header className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <BrandMonogram className="size-8" />
+            <AssistantMark className="size-9" />
             <div>
-              <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight font-display">
-                <span>{BRAND.products.intelligence.name}</span>
-                <Sparkles className="size-3 text-brand-gold fill-brand-gold/60" />
-              </div>
+              <p className="font-[family-name:var(--font-display)] text-[17px] leading-tight">
+                {BRAND.products.intelligence.name}
+              </p>
               <p className="text-muted-foreground text-xs">
-                Finds hotels, reads reviews, books rooms and manages your bookings. You always confirm payments yourself.
+                Finds hotels, reads reviews, books rooms and manages your bookings. You always
+                confirm payments yourself.
               </p>
             </div>
           </div>

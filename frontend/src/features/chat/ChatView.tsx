@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import {
+  ArrowUpRight,
   Calendar,
   Compass,
   Loader2,
@@ -11,9 +12,9 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
-import { BrandMonogram } from '@/components/brand-logo'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { AssistantMark } from '@/features/chat/assistant-mark'
 import { ChatCard } from '@/features/chat/ChatCards'
 import type { useChat } from '@/features/chat/useChat'
 import { BRAND } from '@/lib/brand'
@@ -22,14 +23,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useLocationStore } from '@/stores/location'
 
 const SUGGESTIONS = [
-  { icon: LocateFixed, text: 'Hotels near me for tonight', label: 'Near Me' },
-  { icon: Compass, text: 'Best family hotel in Goa this weekend', label: 'Goa Weekend' },
-  {
-    icon: Sparkles,
-    text: 'Couple-friendly stay in Jaipur under ₹5,000 with breakfast',
-    label: 'Jaipur Deal',
-  },
-  { icon: Calendar, text: 'Show my upcoming bookings', label: 'My Bookings' },
+  { icon: LocateFixed, text: 'Hotels near me for tonight' },
+  { icon: Compass, text: 'Best family hotel in Goa this weekend' },
+  { icon: Sparkles, text: 'Couple-friendly stay in Jaipur under ₹5,000 with breakfast' },
+  { icon: Calendar, text: 'Show my upcoming bookings' },
 ]
 
 /** Very small markdown: **bold** and line breaks. */
@@ -79,12 +76,12 @@ export function ChatView({
   if (chat.available === false) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-        <BrandMonogram className="size-12 opacity-80" />
+        <AssistantMark className="size-12 opacity-80" />
         <div>
-          <p className="font-semibold text-foreground">
+          <p className="text-foreground font-semibold">
             {BRAND.products.intelligence.name} is offline
           </p>
-          <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+          <p className="text-muted-foreground mt-1 max-w-xs text-xs">
             Set GROQ_API_KEY and GROQ_MODEL on the server to enable AI capabilities.
           </p>
         </div>
@@ -94,90 +91,40 @@ export function ChatView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-4" aria-live="polite">
+      <div
+        className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-4"
+        aria-live="polite"
+      >
         {chat.items.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="grid gap-4 py-2 min-w-0 w-full"
-          >
-            {/* Greeting Card */}
-            <div className="flex flex-col items-center text-center p-4 rounded-2xl bg-gradient-to-b from-primary/8 via-muted/40 to-transparent border border-border/50 shadow-2xs min-w-0 w-full">
-              <div className="relative flex size-12 items-center justify-center mb-3">
-                <BrandMonogram className="size-12" />
-                <Sparkles className="absolute -top-1.5 -right-1.5 size-4 text-brand-gold fill-brand-gold/60" />
-              </div>
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-brand-gold-muted dark:text-brand-gold mb-1">
-                {BRAND.products.intelligence.name}
-              </p>
-              <h3 className="font-bold text-base tracking-tight">
-                Hi{user ? ` ${user.full_name.split(' ')[0]}` : ''}! How can I help?
+          <div className="grid gap-6 pt-2 pb-1">
+            <div>
+              <AssistantMark className="size-11" />
+              <h3 className="mt-4 font-[family-name:var(--font-display)] text-2xl leading-tight font-normal tracking-tight">
+                Hi{user ? ` ${user.full_name.split(' ')[0]}` : ''}, where are you headed?
               </h3>
-              <p className="mt-1 text-xs text-muted-foreground max-w-xs leading-relaxed">
-                Discover exceptional stays — compare floor bands, check verified reviews, and manage your bookings.
+              <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
+                Ask for a city, a budget or a date. I can compare floors and meal plans, read
+                reviews and book a room for you.
               </p>
             </div>
-
-            {/* Suggestions */}
-            <div className="space-y-2 min-w-0 w-full">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">
-                Suggested prompts
-              </p>
-              <div className="grid gap-2 min-w-0 w-full">
-                {SUGGESTIONS.map((s, idx) => {
-                  const Icon = s.icon
-
-                  if (compact) {
-                    return (
-                      <motion.button
-                        key={s.text}
-                        type="button"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.25, delay: idx * 0.05 }}
-                        onClick={() => submit(s.text)}
-                        className="group flex items-start gap-2.5 w-full min-w-0 max-w-full rounded-xl border border-border/60 bg-card hover:bg-muted hover:border-primary/40 p-2 text-left transition-all shadow-2xs hover:shadow-xs active:scale-[0.99]"
-                      >
-                        <div className="size-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                          <Icon className="size-3" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[12px] font-medium text-foreground/90 group-hover:text-foreground leading-snug whitespace-normal break-words">
-                            {s.text}
-                          </p>
-                        </div>
-                      </motion.button>
-                    )
-                  }
-
-                  return (
-                    <motion.button
-                      key={s.text}
-                      type="button"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.25, delay: idx * 0.05 }}
-                      onClick={() => submit(s.text)}
-                      className="group flex items-center justify-between gap-3 w-full rounded-xl border border-border/60 bg-card hover:bg-muted hover:border-primary/40 p-2.5 text-left text-xs font-medium transition-all shadow-2xs hover:shadow-xs active:scale-[0.99]"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                          <Icon className="size-3.5" />
-                        </div>
-                        <span className="truncate text-foreground/90 group-hover:text-foreground">
-                          {s.text}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground bg-muted/80 px-2 py-0.5 rounded-full shrink-0">
-                        {s.label}
-                      </span>
-                    </motion.button>
-                  )
-                })}
-              </div>
-            </div>
-          </motion.div>
+            <ul className="grid gap-2">
+              {SUGGESTIONS.map(({ icon: Icon, text }) => (
+                <li key={text}>
+                  <button
+                    type="button"
+                    onClick={() => submit(text)}
+                    className="group bg-card hover:border-foreground/25 flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-[border-color,transform] duration-150 motion-safe:hover:-translate-y-px"
+                  >
+                    <span className="bg-secondary text-primary dark:text-brand-gold flex size-8 shrink-0 items-center justify-center rounded-lg">
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1 leading-snug">{text}</span>
+                    <ArrowUpRight className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
 
         {/* Message Thread */}
@@ -205,7 +152,7 @@ export function ChatView({
                 transition={{ duration: 0.25, ease: 'easeOut' }}
                 className="flex justify-end"
               >
-                <div className="max-w-[85%] rounded-2xl rounded-tr-xs bg-primary text-primary-foreground px-4 py-2.5 text-sm shadow-2xs leading-relaxed">
+                <div className="bg-primary text-primary-foreground max-w-[85%] rounded-2xl rounded-tr-xs px-4 py-2.5 text-sm leading-relaxed shadow-2xs">
                   <Rich text={item.content} />
                 </div>
               </motion.div>
@@ -215,10 +162,10 @@ export function ChatView({
                 initial={{ opacity: 0, y: 8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.25, ease: 'easeOut' }}
-                className="flex items-start gap-2.5 max-w-[92%]"
+                className="flex max-w-[92%] items-start gap-2.5"
               >
-                <BrandMonogram className="size-7 mt-0.5" />
-                <div className="bg-muted/70 dark:bg-muted/50 border border-border/40 text-foreground rounded-2xl rounded-tl-xs px-4 py-2.5 text-sm shadow-2xs leading-relaxed">
+                <AssistantMark className="mt-0.5 size-7" />
+                <div className="bg-muted/70 dark:bg-muted/50 border-border/40 text-foreground rounded-2xl rounded-tl-xs border px-4 py-2.5 text-sm leading-relaxed shadow-2xs">
                   <Rich text={item.content} />
                 </div>
               </motion.div>
@@ -232,14 +179,14 @@ export function ChatView({
               animate={{ opacity: 1, y: 0 }}
               className="flex items-start gap-2.5"
             >
-              <BrandMonogram className="size-7 mt-0.5" />
-              <div className="bg-muted/70 dark:bg-muted/50 border border-border/40 rounded-2xl rounded-tl-xs px-4 py-3 flex items-center gap-1.5 shadow-2xs">
-                <span className="size-2 rounded-full bg-brand-gold animate-bounce [animation-delay:-0.3s]" />
-                <span className="size-2 rounded-full bg-brand-gold animate-bounce [animation-delay:-0.15s]" />
-                <span className="size-2 rounded-full bg-brand-gold animate-bounce" />
+              <AssistantMark className="mt-0.5 size-7" />
+              <div className="bg-muted/70 dark:bg-muted/50 border-border/40 flex items-center gap-1.5 rounded-2xl rounded-tl-xs border px-4 py-3 shadow-2xs">
+                <span className="bg-brand-gold size-2 animate-bounce rounded-full [animation-delay:-0.3s]" />
+                <span className="bg-brand-gold size-2 animate-bounce rounded-full [animation-delay:-0.15s]" />
+                <span className="bg-brand-gold size-2 animate-bounce rounded-full" />
               </div>
               {chat.status ? (
-                <span className="text-xs text-muted-foreground self-center animate-pulse">
+                <span className="text-muted-foreground animate-pulse self-center text-xs">
                   {chat.status}
                 </span>
               ) : null}
@@ -247,7 +194,10 @@ export function ChatView({
           ) : null}
 
           {chat.error ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-sm" role="alert">
+            <div
+              className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3 py-2 text-sm"
+              role="alert"
+            >
               {chat.error}
             </div>
           ) : null}
@@ -256,9 +206,9 @@ export function ChatView({
       </div>
 
       {/* Input Area */}
-      <div className="border-t bg-background/80 backdrop-blur-md p-3">
+      <div className="bg-background/80 border-t p-3 backdrop-blur-md">
         {!user ? (
-          <p className="text-muted-foreground mb-2 text-xs flex items-center gap-1.5 px-1">
+          <p className="text-muted-foreground mb-2 flex items-center gap-1.5 px-1 text-xs">
             <span className="size-1.5 rounded-full bg-amber-500" />
             <span>
               <Link to="/signin" className="text-primary font-semibold hover:underline">
@@ -273,7 +223,7 @@ export function ChatView({
             e.preventDefault()
             submit(text)
           }}
-          className="relative flex items-center rounded-2xl border border-border/70 bg-muted/30 focus-within:bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all p-1"
+          className="border-border/70 bg-muted/30 focus-within:bg-background focus-within:border-primary/50 focus-within:ring-primary/20 relative flex items-center rounded-2xl border p-1 transition-all focus-within:ring-2"
         >
           <Textarea
             value={text}
@@ -284,16 +234,16 @@ export function ChatView({
                 submit(text)
               }
             }}
-            placeholder="Ask anything about hotels, locations, amenities…"
+            placeholder="Ask about hotels, dates or your bookings…"
             rows={1}
             maxLength={2000}
-            className="min-h-[42px] max-h-32 resize-none border-0 bg-transparent py-2.5 px-3 text-sm focus-visible:ring-0 shadow-none"
+            className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2.5 text-sm shadow-none focus-visible:ring-0"
             aria-label="Message the assistant"
           />
           <Button
             type="submit"
             size="icon"
-            className="size-9 rounded-xl shrink-0 transition-transform active:scale-95"
+            className="size-9 shrink-0 rounded-xl transition-transform active:scale-95"
             disabled={!text.trim() || chat.streaming}
             aria-label="Send message"
           >
@@ -304,7 +254,7 @@ export function ChatView({
             )}
           </Button>
         </form>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 text-xs px-1 min-w-0">
+        <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-1.5 px-1 text-xs">
           <button
             type="button"
             onClick={() => void request()}
