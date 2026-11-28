@@ -125,7 +125,15 @@ export function PublicLayout() {
         </div>
       </header>
       <main id="main" className={cn('flex-1', !isHome && 'pt-16')}>
-        <Outlet />
+        {/* Opacity-only fade: a transform here would break position:fixed children. */}
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+        >
+          <Outlet />
+        </motion.div>
       </main>
       <footer className="border-t">
         <div className="text-muted-foreground mx-auto flex w-full max-w-[2200px] flex-col gap-2 px-4 py-8 text-sm sm:flex-row sm:justify-between sm:px-6 lg:px-10 2xl:px-14">

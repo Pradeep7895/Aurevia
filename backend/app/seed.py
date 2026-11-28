@@ -235,6 +235,54 @@ REVIEW_TEXT = {
 }
 
 
+# Verified Unsplash hotel photography (exteriors / pools / lobbies, and rooms).
+HOTEL_PHOTOS = [
+    "1542314831-068cd1dbfeeb",
+    "1566073771259-6a8506099945",
+    "1520250497591-112f2f40a3f4",
+    "1551882547-ff40c63fe5fa",
+    "1571896349842-33c89424de2d",
+    "1564501049412-61c2a3083791",
+    "1540541338287-41700207dee6",
+    "1584132967334-10e028bd69f7",
+    "1445019980597-93fa8acb246c",
+    "1455587734955-081b22074882",
+    "1535827841776-24afc1e255ac",
+    "1549294413-26f195200c16",
+    "1561501900-3701fa6a0864",
+    "1563911302283-d2bc129e7570",
+    "1568084680786-a84f91d1153c",
+    "1586611292717-f828b167408c",
+    "1600011689032-8b628b8a8747",
+    "1610641818989-c2051b5e2cfd",
+    "1615460549969-36fa19521a4f",
+    "1625244724120-1fd1d34d00f6",
+]
+ROOM_PHOTOS = [
+    "1582719478250-c89cae4dc85b",
+    "1590490360182-c33d57733427",
+    "1611892440504-42a792e24d32",
+    "1618773928121-c32242e63f39",
+    "1578683010236-d716f9a3f461",
+    "1631049307264-da0ec9d70304",
+]
+
+
+def unsplash(photo_id: str, w: int) -> str:
+    return f"https://images.unsplash.com/photo-{photo_id}?auto=format&fit=crop&w={w}&q=75"
+
+
+def gallery_url(hotel_index: int, i: int) -> str:
+    """Photo i (0-4) of hotel N; slot 2 is a room shot, the rest rotate the hotel pool."""
+    if i == 2:
+        return unsplash(ROOM_PHOTOS[hotel_index % len(ROOM_PHOTOS)], 1200)
+    return unsplash(HOTEL_PHOTOS[(hotel_index + i * 2) % len(HOTEL_PHOTOS)], 1200)
+
+
+def room_type_url(hotel_index: int, j: int) -> str:
+    return unsplash(ROOM_PHOTOS[(hotel_index + j) % len(ROOM_PHOTOS)], 1000)
+
+
 def point(lat: float, lng: float) -> WKTElement:
     return WKTElement(f"POINT({lng} {lat})", srid=4326)
 
@@ -377,7 +425,7 @@ async def seed(session: AsyncSession) -> None:
                 session.add(
                     HotelPhoto(
                         hotel_id=hotel.id,
-                        url=f"https://picsum.photos/seed/hms-{hotel.slug}-{i}/1200/800",
+                        url=gallery_url(hotel_index, i),
                         caption=["Exterior", "Lobby", "Room", "Restaurant", "View"][i],
                         sort_order=i,
                     )
@@ -438,12 +486,12 @@ async def seed(session: AsyncSession) -> None:
             await session.flush()
 
             first_plan: dict[object, RatePlan] = {}
-            for rt in room_types:
+            for j, rt in enumerate(room_types):
                 session.add(
                     HotelPhoto(
                         hotel_id=hotel.id,
                         room_type_id=rt.id,
-                        url=f"https://picsum.photos/seed/hms-{hotel.slug}-{rt.category.value}/1000/700",
+                        url=room_type_url(hotel_index, j),
                         caption=rt.name,
                         sort_order=10,
                     )

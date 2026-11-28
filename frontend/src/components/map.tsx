@@ -56,6 +56,18 @@ function FitBounds({ points }: { points: MapPoint[] }) {
   return null
 }
 
+// Leaflet measures its container once; if that happens while hidden (display:none in List view)
+// it renders tiles for a 0x0 map. Re-measure whenever the container actually changes size.
+function AutoResize() {
+  const map = useMap()
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
+  return null
+}
+
 function MoveListener({ onMove }: { onMove?: (c: { lat: number; lng: number }) => void }) {
   useMapEvents({
     dragend(e) {
@@ -110,6 +122,7 @@ export function HotelMap({
         maxZoom={19}
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      <AutoResize />
       {fit ? <FitBounds points={fitPoints} /> : null}
       <MoveListener onMove={onMove} />
       <ClickPicker onPick={onPick} />
