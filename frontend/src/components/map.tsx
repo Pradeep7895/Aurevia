@@ -35,7 +35,7 @@ function icon(p: MapPoint) {
   const active = p.highlighted
   return L.divIcon({
     className: '',
-    html: `<span style="display:inline-block;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 8px;border-radius:9999px;font:700 12px 'Plus Jakarta Sans',sans-serif;background:${active ? '#0f766e' : 'white'};color:${active ? 'white' : '#0f172a'};box-shadow:0 2px 8px rgba(0,0,0,.25);border:1px solid rgba(15,23,42,.1)">${p.label}</span>`,
+    html: `<span style="display:inline-block;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 8px;border-radius:9999px;font:700 12px Figtree,sans-serif;background:${active ? '#0f766e' : 'white'};color:${active ? 'white' : '#0f172a'};box-shadow:0 2px 8px rgba(0,0,0,.25);border:1px solid rgba(15,23,42,.1)">${p.label}</span>`,
     iconSize: [0, 0],
   })
 }

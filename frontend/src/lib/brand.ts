@@ -15,7 +15,7 @@ export const BRAND = {
       name: 'Aurevia Stays',
       shortLabel: 'Stays',
       tagline: 'Discover exceptional stays. Experience effortless hospitality.',
-      pageTitle: 'AUREVIA — Aurevia Stays | Every stay, a golden experience.',
+      pageTitle: 'AUREVIA — Hotel booking in India',
     },
     partner: {
       name: 'Aurevia Partner',
