@@ -1,6 +1,7 @@
+import { motion } from 'framer-motion'
 import { Menu, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { Logo } from '@/app/PublicLayout'
 import { NotificationBell } from '@/components/notification-bell'
@@ -56,6 +57,7 @@ export function DashboardLayout({
 }) {
   const [open, setOpen] = useState(false)
   const scrolled = useScrolled()
+  const { pathname } = useLocation()
   useEffect(() => {
     document.title = `${title} — ${BRAND.name}`
   }, [title])
@@ -114,7 +116,14 @@ export function DashboardLayout({
         </header>
         {banner}
         <main id="main" className="mx-auto w-full max-w-[2200px] flex-1 p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </div>

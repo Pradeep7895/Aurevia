@@ -132,6 +132,22 @@
   }
 }
 
+/* Slow "settling" zoom for hero photography. */
+@keyframes aurevia-settle {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aurevia-settle {
+    animation: aurevia-settle 14s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
 .aurevia-map-dark .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%) saturate(85%);
 }

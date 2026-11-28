@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HotelMap } from '@/components/map'
 
 const tilePropsSpy = vi.fn()
+const invalidateSize = vi.fn()
+const container = document.createElement('div')
+let resizeCallback: (() => void) | undefined
 
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children, className }: { children?: ReactNode; className?: string }) => (
@@ -18,7 +21,12 @@ vi.mock('react-leaflet', () => ({
   },
   Marker: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Tooltip: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  useMap: () => ({ setView: vi.fn(), fitBounds: vi.fn() }),
+  useMap: () => ({
+    setView: vi.fn(),
+    fitBounds: vi.fn(),
+    invalidateSize,
+    getContainer: () => container,
+  }),
   useMapEvents: () => null,
 }))
 
@@ -32,6 +40,16 @@ describe('HotelMap OpenStreetMap tiles', () => {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }),
+    )
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          resizeCallback = cb
+        }
+        observe = vi.fn()
+        disconnect = vi.fn()
+      },
     )
   })
 
@@ -52,5 +70,13 @@ describe('HotelMap OpenStreetMap tiles', () => {
     expect(call.url).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
     expect(call.url).not.toContain('cartocdn')
     expect(call.attribution).toContain('OpenStreetMap')
+  })
+
+  it('re-measures the map when its container is resized (e.g. unhidden)', () => {
+    invalidateSize.mockClear()
+    render(<HotelMap points={[]} />)
+    expect(resizeCallback).toBeDefined()
+    resizeCallback?.()
+    expect(invalidateSize).toHaveBeenCalled()
   })
 })
