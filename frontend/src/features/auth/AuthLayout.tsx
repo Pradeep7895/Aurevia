@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { Logo } from '@/app/PublicLayout'
 import { ThemeToggle } from '@/components/theme-toggle'
 
-const PANEL_PHOTO =
-  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1600&q=75'
+const BACKGROUND_PHOTO =
+  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=2400&q=75'
 
 export function AuthLayout({
   title,
@@ -16,29 +16,32 @@ export function AuthLayout({
   children: ReactNode
 }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_1fr]">
-      <div className="flex flex-col">
-        <div className="flex h-16 items-center justify-between px-4 sm:px-8 lg:px-12">
-          <Logo />
-          <ThemeToggle />
-        </div>
-        <main id="main" className="flex flex-1 items-center px-4 pt-6 pb-16 sm:px-8 lg:px-12">
-          <div className="mx-auto w-full max-w-sm">
-            <h1 className="font-[family-name:var(--font-display)] text-4xl font-normal tracking-tight">
-              {title}
-            </h1>
-            {subtitle ? <p className="text-muted-foreground mt-3">{subtitle}</p> : null}
-            <div className="mt-8">{children}</div>
+    <div className="relative isolate min-h-dvh bg-[#09201D]">
+      {/* Fixed so long forms (sign-up) scroll over a still photograph */}
+      <img
+        src={BACKGROUND_PHOTO}
+        alt=""
+        fetchPriority="high"
+        className="fixed inset-0 -z-10 size-full object-cover"
+      />
+      <div className="fixed inset-0 -z-10 bg-[#09201D]/30 dark:bg-[#09201D]/60" />
+
+      <main
+        id="main"
+        className="mx-auto flex min-h-dvh w-full max-w-[1320px] items-center justify-center px-4 py-10 sm:px-8 lg:justify-end lg:px-12"
+      >
+        <div className="bg-card/95 w-full max-w-[440px] rounded-2xl border p-6 shadow-[0_24px_60px_rgba(9,32,29,0.28)] backdrop-blur-sm sm:p-10">
+          <div className="flex items-center justify-between">
+            <Logo />
+            <ThemeToggle />
           </div>
-        </main>
-      </div>
-      <div className="hidden p-3 lg:block">
-        <img
-          src={PANEL_PHOTO}
-          alt="Hotel room with a made bed and soft daylight"
-          className="size-full rounded-xl object-cover"
-        />
-      </div>
+          <h1 className="mt-10 font-[family-name:var(--font-display)] text-4xl font-normal tracking-tight">
+            {title}
+          </h1>
+          {subtitle ? <p className="text-muted-foreground mt-3">{subtitle}</p> : null}
+          <div className="mt-8">{children}</div>
+        </div>
+      </main>
     </div>
   )
 }
