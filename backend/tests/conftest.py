@@ -1,7 +1,10 @@
 import os
 
-# Tests never send real emails or enqueue real worker jobs (both check APP_ENV).
+# Tests never send real emails or enqueue real worker jobs (both check APP_ENV),
+# and stay isolated from developer .env Super Admin identity settings unless explicitly mocked.
 os.environ["APP_ENV"] = "test"
+os.environ["AUREVIA_SUPER_ADMIN_EMAIL"] = ""
+os.environ["AUREVIA_SUPER_ADMIN_GOOGLE_SUB"] = ""
 
 import pytest
 from fastapi import FastAPI

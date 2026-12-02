@@ -24,6 +24,7 @@ from app.models.enums import HotelStatus, Role, UserStatus
 from app.schemas.auth import HotelSummary, MeOut, RegisterGuest, RegisterHotel
 from app.services.codes import slugify
 from app.services.email import render, send_email
+from app.services.super_admin import is_authorized_super_admin
 
 VERIFY_MINUTES = 48 * 60
 RESET_MINUTES = 30
@@ -130,6 +131,20 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
         raise AppError("INVALID_CREDENTIALS", "Incorrect email or password.", 401)
     if user.status != UserStatus.ACTIVE:
         raise AppError("ACCOUNT_SUSPENDED", "This account has been suspended.", 403)
+    settings = get_settings()
+    if (user.role == Role.ADMIN or user.is_super_admin) and settings.super_admin_configured:
+        if not is_authorized_super_admin(user):
+            raise AppError(
+                "SUPER_ADMIN_EXCLUSIVE",
+                "This administrative account is disabled under exclusive Super Admin policy.",
+                403,
+            )
+        if settings.google_enabled:
+            raise AppError(
+                "GOOGLE_AUTH_REQUIRED",
+                "Super Admin must sign in with Google.",
+                403,
+            )
     if not user.email_verified:
         raise AppError(
             "EMAIL_NOT_VERIFIED",
@@ -141,19 +156,28 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
 
 
 async def issue_tokens(
-    session: AsyncSession, user: User, user_agent: str | None = None
+    session: AsyncSession,
+    user: User,
+    user_agent: str | None = None,
+    *,
+    auth_at: datetime | None = None,
+    amr: str = "local",
 ) -> tuple[str, str]:
     """Returns (access_token, raw_refresh_token)."""
     raw, token_hash = new_refresh_token()
+    effective_auth_at = auth_at or datetime.now(UTC)
     session.add(
         RefreshToken(
             user_id=user.id,
             token_hash=token_hash,
             expires_at=datetime.now(UTC) + timedelta(days=get_settings().refresh_token_days),
+            auth_at=effective_auth_at,
             user_agent=(user_agent or "")[:300],
         )
     )
-    return create_access_token(user.id, user.role.value), raw
+    return create_access_token(
+        user.id, user.role.value, auth_at=effective_auth_at, amr=amr
+    ), raw
 
 
 async def revoke_all_refresh_tokens(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -192,9 +216,19 @@ async def rotate_refresh(
     user = await session.get(User, record.user_id)
     if user is None or user.status != UserStatus.ACTIVE:
         raise AppError("UNAUTHORIZED", "Session expired. Please sign in again.", 401)
+    if user.role == Role.ADMIN and not is_authorized_super_admin(user):
+        await revoke_all_refresh_tokens(session, user.id)
+        await session.commit()
+        raise AppError("UNAUTHORIZED", "Session expired. Please sign in again.", 401)
     # Within the grace window, allow at most one replay before hard-revoking the token.
     record.revoked_at = _hard_revoked_at(now) if in_grace else now
-    access, new_raw = await issue_tokens(session, user, user_agent)
+    access, new_raw = await issue_tokens(
+        session,
+        user,
+        user_agent,
+        auth_at=record.auth_at or record.created_at,
+        amr="refresh",
+    )
     return user, access, new_raw
 
 

@@ -3,6 +3,7 @@
 import ipaddress
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -16,6 +17,8 @@ from app.core.errors import AppError, ForbiddenError
 from app.core.security import decode_token
 from app.models import Hotel, User
 from app.models.enums import Role, UserStatus
+from app.services.audit import audit_isolated
+from app.services.super_admin import is_authorized_super_admin
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -34,6 +37,8 @@ async def _user_from_token(session: AsyncSession, token: str | None) -> User | N
         return None
     user = await session.get(User, user_id)
     if user is None or user.status != UserStatus.ACTIVE:
+        return None
+    if payload.get("role") != user.role.value:
         return None
     return user
 
@@ -63,6 +68,8 @@ def require_role(*roles: Role) -> Callable[[User], Awaitable[User]]:
     async def checker(user: CurrentUser) -> User:
         if user.role not in roles:
             raise ForbiddenError("You don't have access to this area.")
+        if user.role == Role.ADMIN and not is_authorized_super_admin(user):
+            raise ForbiddenError("Only the authorized Super Admin account may access this area.")
         return user
 
     return checker
@@ -71,6 +78,60 @@ def require_role(*roles: Role) -> Callable[[User], Awaitable[User]]:
 GuestUser = Annotated[User, Depends(require_role(Role.GUEST))]
 HotelUser = Annotated[User, Depends(require_role(Role.HOTEL))]
 AdminUser = Annotated[User, Depends(require_role(Role.ADMIN))]
+
+
+async def require_recent_super_admin(
+    request: Request,
+    admin: AdminUser,
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> User:
+    """Require a fresh authenticated Super Admin session for high-sensitivity mutations."""
+    settings = get_settings()
+    payload = decode_token(creds.credentials, "access") if creds else None
+    raw_auth_at = payload.get("auth_at") if payload else None
+    amr = str(payload.get("amr") or "") if payload else ""
+
+    max_age = settings.super_admin_reauth_minutes * 60
+    now_ts = int(datetime.now(UTC).timestamp())
+    sessionmaker = getattr(request.app.state, "sessionmaker", None)
+
+    if not isinstance(raw_auth_at, int | float) or (now_ts - int(raw_auth_at)) > max_age:
+        await audit_isolated(
+            sessionmaker,
+            admin.id,
+            "security.reauth_required",
+            "user",
+            admin.id,
+            after={"path": request.url.path, "reason": "stale_auth"},
+            ip=client_ip(request),
+            outcome="denied",
+        )
+        raise AppError(
+            "REAUTH_REQUIRED",
+            "Please sign in again with Google to confirm this sensitive action.",
+            403,
+        )
+
+    if settings.super_admin_configured and settings.google_enabled and amr == "local":
+        await audit_isolated(
+            sessionmaker,
+            admin.id,
+            "security.reauth_required",
+            "user",
+            admin.id,
+            after={"path": request.url.path, "reason": "google_auth_required"},
+            ip=client_ip(request),
+            outcome="denied",
+        )
+        raise AppError(
+            "REAUTH_REQUIRED",
+            "Sensitive Super Admin actions require Google authentication.",
+            403,
+        )
+    return admin
+
+
+RecentSuperAdmin = Annotated[User, Depends(require_recent_super_admin)]
 
 
 async def current_hotel(user: HotelUser, session: SessionDep) -> Hotel:

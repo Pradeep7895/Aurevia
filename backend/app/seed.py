@@ -58,6 +58,7 @@ from app.models.enums import (
 from app.services.codes import booking_code, slugify
 from app.services.platform_settings import DEFAULTS
 from app.services.ratings import bayesian_score
+from app.services.super_admin import provision_super_admin
 
 RNG = random.Random(42)
 
@@ -299,18 +300,25 @@ async def reset(session: AsyncSession) -> None:
 
 
 async def seed(session: AsyncSession) -> None:
-    if await session.scalar(select(User).where(User.email == "admin@example.com")):
+    if await session.scalar(select(User).where(User.email == "guest@example.com")):
         print("Seed data already present (use --reset to re-seed).")
         return
 
     # --- users -------------------------------------------------------------------------
-    admin = User(
-        email="admin@example.com",
-        full_name="Platform Admin",
-        role=Role.ADMIN,
-        password_hash=hash_password("Admin@12345"),
-        email_verified=True,
-    )
+    settings = get_settings()
+    if settings.super_admin_configured:
+        await provision_super_admin(session, actor_ip="seed")
+        admin_rows: list[User] = []
+    else:
+        admin_rows = [
+            User(
+                email="admin@example.com",
+                full_name="Platform Admin",
+                role=Role.ADMIN,
+                password_hash=hash_password("Admin@12345"),
+                email_verified=True,
+            )
+        ]
     guest_hash = hash_password("Guest@12345")
     guests = [
         User(
@@ -326,7 +334,7 @@ async def seed(session: AsyncSession) -> None:
             start=1,
         )
     ]
-    session.add_all([admin, *guests])
+    session.add_all([*admin_rows, *guests])
 
     # --- reference data ----------------------------------------------------------------
     amenities = {
@@ -663,7 +671,8 @@ async def seed(session: AsyncSession) -> None:
     await session.flush()
     await _recompute_all_scores(session)
     await session.commit()
-    print(f"Seeded {hotel_index} hotels, {len(guests)} guests, 1 admin.")
+    admin_label = "1 super admin" if settings.super_admin_configured else "1 admin"
+    print(f"Seeded {hotel_index} hotels, {len(guests)} guests, {admin_label}.")
 
 
 async def _recompute_all_scores(session: AsyncSession) -> None:

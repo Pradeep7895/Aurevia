@@ -1,18 +1,10 @@
-import { UserPlus, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { PageHeader } from '@/app/DashboardLayout'
-import { Field } from '@/components/form'
 import { EmptyState, ErrorState, StatusBadge } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -52,8 +44,6 @@ export function UsersPage() {
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ full_name: '', email: '', password: '' })
   const qs = new URLSearchParams({
     page: String(page),
     ...(role ? { role } : {}),
@@ -67,22 +57,10 @@ export function UsersPage() {
     ({ id, body }) => ({ path: `/api/v1/admin/users/${id}`, method: 'PATCH', body }),
     { success: 'User updated', invalidate: [['admin-users']] },
   )
-  const create = useApiAction<void>(() => ({ path: '/api/v1/admin/users', body: form }), {
-    success: 'Admin created',
-    invalidate: [['admin-users']],
-  })
 
   return (
     <>
-      <PageHeader
-        title="Users"
-        description="Guests, hotel partners and admins."
-        actions={
-          <Button onClick={() => setOpen(true)}>
-            <UserPlus /> New admin
-          </Button>
-        }
-      />
+      <PageHeader title="Users" description="Guests, hotel partners and Super Admin." />
       <div className="mb-4 flex flex-wrap gap-2">
         <Select
           value={role || 'all'}
@@ -205,61 +183,6 @@ export function UsersPage() {
       ) : (
         <EmptyState icon={Users} title="No users found" />
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create admin</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <Field label="Full name" htmlFor="a-name">
-              <Input
-                id="a-name"
-                value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              />
-            </Field>
-            <Field label="Email" htmlFor="a-email">
-              <Input
-                id="a-email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </Field>
-            <Field
-              label="Temporary password"
-              htmlFor="a-pw"
-              hint="At least 10 characters; ask them to change it"
-            >
-              <Input
-                id="a-pw"
-                type="password"
-                autoComplete="new-password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={!form.full_name || !form.email || form.password.length < 10}
-              onClick={() =>
-                create.mutate(undefined, {
-                  onSuccess: () => {
-                    setOpen(false)
-                    setForm({ full_name: '', email: '', password: '' })
-                  },
-                })
-              }
-            >
-              Create
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

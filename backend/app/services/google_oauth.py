@@ -20,14 +20,18 @@ import jwt as pyjwt
 from jwt.algorithms import RSAAlgorithm
 from redis.asyncio import Redis
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import hash_token, verify_password
 from app.models import RefreshToken, User
 from app.models.enums import Role, UserStatus
-from app.services.audit import audit
+from app.services.audit import audit, audit_isolated
+from app.services.super_admin import (
+    can_bind_super_admin_google_sub,
+    notify_suspicious_super_admin_attempt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -256,6 +260,47 @@ async def _user_for_refresh(session: AsyncSession, raw_refresh: str | None) -> U
     return await session.get(User, record.user_id)
 
 
+async def _verify_super_admin_google_identity(
+    identity: GoogleIdentity,
+    user: User,
+    *,
+    ip: str,
+    sessionmaker: async_sessionmaker[AsyncSession] | None,
+) -> None:
+    """Enforce exclusive Super Admin identity when configured."""
+    settings = get_settings()
+    if not settings.super_admin_configured:
+        return
+    cfg_email = settings.normalized_super_admin_email
+    cfg_sub = settings.normalized_super_admin_sub
+    email_ok = not cfg_email or (
+        user.email.lower() == cfg_email and identity.email.lower() == cfg_email
+    )
+    sub_ok = not cfg_sub or identity.sub == cfg_sub
+    if not bool(getattr(user, "is_super_admin", False)) or not email_ok or not sub_ok:
+        await audit_isolated(
+            sessionmaker,
+            user.id,
+            "auth.super_admin_login_denied",
+            "user",
+            user.id,
+            after={"reason": "super_admin_identity_mismatch"},
+            ip=ip,
+            outcome="denied",
+        )
+        await notify_suspicious_super_admin_attempt(
+            sessionmaker,
+            reason="Unauthorized Google identity attempted Super Admin sign-in",
+            ip=ip,
+            attempted_email=identity.email,
+        )
+        raise AppError(
+            "SUPER_ADMIN_IDENTITY_MISMATCH",
+            "This Google account is not authorized for Super Admin access.",
+            403,
+        )
+
+
 async def resolve_google_user(
     session: AsyncSession,
     redis: Redis,
@@ -265,6 +310,7 @@ async def resolve_google_user(
     bearer_user: User | None,
     raw_refresh: str | None,
     ip: str,
+    sessionmaker: async_sessionmaker[AsyncSession] | None = None,
 ) -> tuple[User, bool]:
     """Handle Scenarios A-D: explicit link, existing Google user, pending link, or new Guest.
 
@@ -287,6 +333,10 @@ async def resolve_google_user(
                 "Select the Google account matching your AUREVIA email address.",
                 400,
             )
+        if caller.role == Role.ADMIN or bool(getattr(caller, "is_super_admin", False)):
+            await _verify_super_admin_google_identity(
+                identity, caller, ip=ip, sessionmaker=sessionmaker
+            )
         conflict = await session.scalar(
             select(User.id).where(User.google_sub == identity.sub, User.id != caller.id)
         )
@@ -302,31 +352,112 @@ async def resolve_google_user(
         if not caller.avatar_url and identity.picture:
             caller.avatar_url = identity.picture
         caller.last_login_at = datetime.now(UTC)
-        audit(session, caller.id, "user.google_linked", "user", caller.id, ip=ip)
+        action = "super_admin.google_linked" if caller.is_super_admin else "user.google_linked"
+        audit(session, caller.id, action, "user", caller.id, ip=ip)
         return caller, True
 
     # Scenario B: Existing Google user matched strictly by immutable Google `sub`
     existing_google = await session.scalar(select(User).where(User.google_sub == identity.sub))
     if existing_google is not None:
         if existing_google.status != UserStatus.ACTIVE:
+            await audit_isolated(
+                sessionmaker,
+                existing_google.id,
+                "auth.google_failed",
+                "user",
+                existing_google.id,
+                after={"reason": "account_suspended"},
+                ip=ip,
+                outcome="denied",
+            )
             raise AppError("ACCOUNT_SUSPENDED", "This account has been suspended.", 403)
+        if existing_google.role == Role.ADMIN or bool(
+            getattr(existing_google, "is_super_admin", False)
+        ):
+            await _verify_super_admin_google_identity(
+                identity, existing_google, ip=ip, sessionmaker=sessionmaker
+            )
+            action = "auth.super_admin_login_success"
+        else:
+            action = "user.login_google"
         existing_google.email_verified = True
         if not existing_google.avatar_url and identity.picture:
             existing_google.avatar_url = identity.picture
         existing_google.last_login_at = datetime.now(UTC)
-        audit(session, existing_google.id, "user.login_google", "user", existing_google.id, ip=ip)
+        audit(session, existing_google.id, action, "user", existing_google.id, ip=ip)
         return existing_google, False
 
-    # Scenario C: Existing local user with same email -> do NOT auto-link without proof
+    # Scenario C: Existing local or CLI-provisioned user with same email
     existing_email = await session.scalar(select(User).where(User.email == identity.email))
     if existing_email is not None:
         if existing_email.status != UserStatus.ACTIVE:
+            await audit_isolated(
+                sessionmaker,
+                existing_email.id,
+                "auth.google_failed",
+                "user",
+                existing_email.id,
+                after={"reason": "account_suspended"},
+                ip=ip,
+                outcome="denied",
+            )
             raise AppError("ACCOUNT_SUSPENDED", "This account has been suspended.", 403)
+
+        # First verified Google Sign-In for a CLI-provisioned Super Admin binds `sub` once.
+        if can_bind_super_admin_google_sub(existing_email, identity.email, identity.sub):
+            existing_email.google_sub = identity.sub
+            existing_email.email_verified = True
+            existing_email.auth_provider = "google"
+            if not existing_email.avatar_url and identity.picture:
+                existing_email.avatar_url = identity.picture
+            existing_email.last_login_at = datetime.now(UTC)
+            audit(
+                session,
+                existing_email.id,
+                "super_admin.google_sub_bound",
+                "user",
+                existing_email.id,
+                after={"sub_pinned": True},
+                ip=ip,
+            )
+            audit(
+                session,
+                existing_email.id,
+                "auth.super_admin_login_success",
+                "user",
+                existing_email.id,
+                ip=ip,
+            )
+            return existing_email, True
+
         if existing_email.google_sub is not None and existing_email.google_sub != identity.sub:
+            if existing_email.is_super_admin or existing_email.role == Role.ADMIN:
+                await audit_isolated(
+                    sessionmaker,
+                    existing_email.id,
+                    "auth.super_admin_login_denied",
+                    "user",
+                    existing_email.id,
+                    after={"reason": "google_sub_conflict"},
+                    ip=ip,
+                    outcome="denied",
+                )
+                await notify_suspicious_super_admin_attempt(
+                    sessionmaker,
+                    reason="Google sign-in with different sub targeted Super Admin email",
+                    ip=ip,
+                    attempted_email=identity.email,
+                )
             raise AppError(
                 "GOOGLE_ACCOUNT_CONFLICT",
                 "This account is already linked to a different Google account.",
                 409,
+            )
+        if existing_email.is_super_admin or (
+            existing_email.role == Role.ADMIN and get_settings().super_admin_configured
+        ):
+            await _verify_super_admin_google_identity(
+                identity, existing_email, ip=ip, sessionmaker=sessionmaker
             )
         link_token = secrets.token_urlsafe(32)
         await redis.set(
@@ -353,11 +484,12 @@ async def resolve_google_user(
             },
         )
 
-    # Scenario A: New Google user -> strictly Role.GUEST, never Hotel/Admin
+    # Scenario A: New Google user -> strictly Role.GUEST, never Hotel/Admin/Super Admin
     new_user = User(
         email=identity.email,
         full_name=identity.name,
         role=Role.GUEST,
+        is_super_admin=False,
         status=UserStatus.ACTIVE,
         email_verified=True,
         auth_provider="google",
@@ -373,7 +505,13 @@ async def resolve_google_user(
 
 
 async def complete_pending_link(
-    session: AsyncSession, redis: Redis, *, link_token: str, password: str, ip: str
+    session: AsyncSession,
+    redis: Redis,
+    *,
+    link_token: str,
+    password: str,
+    ip: str,
+    sessionmaker: async_sessionmaker[AsyncSession] | None = None,
 ) -> tuple[User, str | None]:
     """Verify AUREVIA password proof before linking Google identity to existing account."""
     raw = await redis.get(f"oauth:google:link:{link_token}")
@@ -392,9 +530,40 @@ async def complete_pending_link(
         await redis.delete(f"oauth:google:link:{link_token}")
         raise AppError("ACCOUNT_SUSPENDED", "This account has been suspended.", 403)
     if not verify_password(password, user.password_hash):
+        await audit_isolated(
+            sessionmaker,
+            user.id,
+            "auth.google_link_failed",
+            "user",
+            user.id,
+            after={"reason": "invalid_password"},
+            ip=ip,
+            outcome="denied",
+        )
         raise AppError("INVALID_CREDENTIALS", "Incorrect AUREVIA password.", 401)
 
     sub = str(data["sub"])
+    settings = get_settings()
+    if (user.is_super_admin or user.role == Role.ADMIN) and settings.super_admin_configured:
+        cfg_sub = settings.normalized_super_admin_sub
+        if not user.is_super_admin or (cfg_sub and sub != cfg_sub):
+            await redis.delete(f"oauth:google:link:{link_token}")
+            await audit_isolated(
+                sessionmaker,
+                user.id,
+                "auth.super_admin_login_denied",
+                "user",
+                user.id,
+                after={"reason": "super_admin_link_denied"},
+                ip=ip,
+                outcome="denied",
+            )
+            raise AppError(
+                "SUPER_ADMIN_IDENTITY_MISMATCH",
+                "This Google account is not authorized for Super Admin access.",
+                403,
+            )
+
     conflict = await session.scalar(
         select(User.id).where(User.google_sub == sub, User.id != user.id)
     )
@@ -413,5 +582,6 @@ async def complete_pending_link(
     if not user.avatar_url and data.get("picture"):
         user.avatar_url = str(data["picture"])[:500]
     user.last_login_at = datetime.now(UTC)
-    audit(session, user.id, "user.google_linked", "user", user.id, ip=ip)
+    action = "super_admin.google_linked" if user.is_super_admin else "user.google_linked"
+    audit(session, user.id, action, "user", user.id, ip=ip)
     return user, sanitize_next_path(data.get("next"))

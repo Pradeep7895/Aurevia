@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
@@ -11,6 +12,7 @@ from app.core.errors import AppError
 from app.core.redis import get_redis
 from app.core.security import hash_password, hash_token, verify_password
 from app.models import User
+from app.models.enums import Role
 from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
@@ -32,7 +34,8 @@ from app.schemas.auth import (
 from app.schemas.common import Message
 from app.services import auth as auth_service
 from app.services import google_oauth
-from app.services.audit import audit
+from app.services.audit import audit, audit_isolated
+from app.services.super_admin import notify_suspicious_super_admin_attempt
 
 router = APIRouter(tags=["auth"])
 RedisDep = Annotated[Redis, Depends(get_redis)]
@@ -117,20 +120,65 @@ async def login(
     session: SessionDep,
     redis: RedisDep,
 ) -> AuthResponse:
+    ip = client_ip(request)
+    sessionmaker = getattr(request.app.state, "sessionmaker", None)
     email_key = data.email.lower()
-    ip_key = f"login:{client_ip(request)}:{email_key}"
+    ip_key = f"login:{ip}:{email_key}"
     acct_key = f"login_acct:{email_key}"
     if (
         await ratelimit.hit(redis, ip_key, 5, 900) > 5
         or await ratelimit.hit(redis, acct_key, 10, 900) > 10
     ):
+        await audit_isolated(
+            sessionmaker,
+            None,
+            "auth.login_rate_limited",
+            "user",
+            email_key[:64],
+            after={"reason": "rate_limited"},
+            ip=ip,
+            outcome="denied",
+        )
         raise AppError(
             "TOO_MANY_REQUESTS", "Too many sign-in attempts. Try again in 15 minutes.", 429
         )
-    user = await auth_service.authenticate(session, data.email, data.password)
+    try:
+        user = await auth_service.authenticate(session, data.email, data.password)
+    except AppError as exc:
+        action = (
+            "auth.super_admin_login_denied"
+            if exc.code in ("GOOGLE_AUTH_REQUIRED", "SUPER_ADMIN_EXCLUSIVE")
+            else "auth.login_failed"
+        )
+        await audit_isolated(
+            sessionmaker,
+            None,
+            action,
+            "user",
+            email_key[:64],
+            after={"code": exc.code},
+            ip=ip,
+            outcome="denied",
+        )
+        if exc.code in ("GOOGLE_AUTH_REQUIRED", "SUPER_ADMIN_EXCLUSIVE"):
+            await notify_suspicious_super_admin_attempt(
+                sessionmaker,
+                reason=f"Blocked password login ({exc.code})",
+                ip=ip,
+                attempted_email=email_key,
+            )
+        raise
     await ratelimit.reset(redis, ip_key)
     await ratelimit.reset(redis, acct_key)
-    access, raw = await auth_service.issue_tokens(session, user, request.headers.get("user-agent"))
+    access, raw = await auth_service.issue_tokens(
+        session,
+        user,
+        request.headers.get("user-agent"),
+        auth_at=datetime.now(UTC),
+        amr="local",
+    )
+    if user.role == Role.ADMIN or bool(getattr(user, "is_super_admin", False)):
+        audit(session, user.id, "auth.super_admin_login_success", "user", user.id, ip=ip)
     me = await auth_service.load_me(session, user)
     await session.commit()
     _set_refresh_cookie(response, raw)
@@ -295,19 +343,34 @@ async def google_callback(
     hms_oauth_state: Annotated[str | None, Cookie()] = None,
     hms_refresh: Annotated[str | None, Cookie()] = None,
 ) -> GoogleAuthOut:
+    ip = client_ip(request)
+    sessionmaker = getattr(request.app.state, "sessionmaker", None)
     await ratelimit.enforce(
         redis,
-        f"google_cb:{client_ip(request)}",
+        f"google_cb:{ip}",
         20,
         300,
         "Too many Google sign-in attempts. Wait a moment.",
     )
-    identity, saved_state = await google_oauth.consume_callback(
-        redis,
-        code=data.code,
-        state=data.state,
-        cookie_state_hash=hms_oauth_state,
-    )
+    try:
+        identity, saved_state = await google_oauth.consume_callback(
+            redis,
+            code=data.code,
+            state=data.state,
+            cookie_state_hash=hms_oauth_state,
+        )
+    except AppError as exc:
+        await audit_isolated(
+            sessionmaker,
+            None,
+            "auth.google_failed",
+            "user",
+            None,
+            after={"code": exc.code},
+            ip=ip,
+            outcome="denied",
+        )
+        raise
     auth_user, newly_linked = await google_oauth.resolve_google_user(
         session,
         redis,
@@ -315,10 +378,15 @@ async def google_callback(
         saved_state,
         bearer_user=user,
         raw_refresh=hms_refresh,
-        ip=client_ip(request),
+        ip=ip,
+        sessionmaker=sessionmaker,
     )
     access, raw = await auth_service.issue_tokens(
-        session, auth_user, request.headers.get("user-agent")
+        session,
+        auth_user,
+        request.headers.get("user-agent"),
+        auth_at=datetime.now(UTC),
+        amr="google",
     )
     me = await auth_service.load_me(session, auth_user)
     await session.commit()
@@ -338,6 +406,7 @@ async def google_link(
     redis: RedisDep,
 ) -> GoogleAuthOut:
     ip = client_ip(request)
+    sessionmaker = getattr(request.app.state, "sessionmaker", None)
     await ratelimit.enforce(
         redis,
         f"google_link_ip:{ip}",
@@ -358,9 +427,14 @@ async def google_link(
         link_token=data.link_token,
         password=data.password,
         ip=ip,
+        sessionmaker=sessionmaker,
     )
     access, raw = await auth_service.issue_tokens(
-        session, auth_user, request.headers.get("user-agent")
+        session,
+        auth_user,
+        request.headers.get("user-agent"),
+        auth_at=datetime.now(UTC),
+        amr="google",
     )
     me = await auth_service.load_me(session, auth_user)
     await session.commit()

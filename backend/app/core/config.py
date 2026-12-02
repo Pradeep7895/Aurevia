@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = ""
+    aurevia_super_admin_email: str = ""
+    aurevia_super_admin_google_sub: str = ""
+    super_admin_reauth_minutes: int = Field(default=15, ge=1, le=120)
 
     # Razorpay
     razorpay_key_id: str = ""
@@ -111,6 +114,18 @@ class Settings(BaseSettings):
             or f"{self.app_base_url.rstrip('/')}/auth/google/callback"
         )
 
+    @property
+    def normalized_super_admin_email(self) -> str:
+        return self.aurevia_super_admin_email.strip().lower()
+
+    @property
+    def normalized_super_admin_sub(self) -> str:
+        return self.aurevia_super_admin_google_sub.strip()
+
+    @property
+    def super_admin_configured(self) -> bool:
+        return bool(self.normalized_super_admin_email or self.normalized_super_admin_sub)
+
     def _derived_secret(self, domain: bytes) -> str:
         return hmac.new(self.jwt_secret.encode(), domain, hashlib.sha256).hexdigest()
 
@@ -124,6 +139,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_secrets(self) -> "Settings":
+        sa_email = self.aurevia_super_admin_email.strip()
+        if sa_email and ("@" not in sa_email or any(c.isspace() for c in sa_email)):
+            raise ValueError("AUREVIA_SUPER_ADMIN_EMAIL must be a valid email address.")
         if self.app_env in ("production", "staging"):
             if _is_weak_secret(self.jwt_secret):
                 raise ValueError(

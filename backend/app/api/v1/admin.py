@@ -9,9 +9,8 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 
-from app.core.deps import AdminUser, SessionDep, client_ip
+from app.core.deps import AdminUser, RecentSuperAdmin, SessionDep, client_ip
 from app.core.errors import AppError, NotFoundError
-from app.core.security import hash_password
 from app.models import (
     Amenity,
     AuditLog,
@@ -42,7 +41,7 @@ from app.models.enums import (
 from app.services import auth as auth_service
 from app.services import booking as booking_service
 from app.services import booking_view, payments, platform_settings
-from app.services.audit import audit
+from app.services.audit import audit, audit_isolated
 from app.services.geo import point
 from app.services.notifications import notify
 from app.services.ratings import recompute_hotel_rating
@@ -247,13 +246,17 @@ class UserUpdate(BaseModel):
 
 @router.patch("/users/{user_id}")
 async def update_user(
-    user_id: uuid.UUID, data: UserUpdate, session: SessionDep, admin: AdminUser, request: Request
+    user_id: uuid.UUID,
+    data: UserUpdate,
+    session: SessionDep,
+    admin: RecentSuperAdmin,
+    request: Request,
 ) -> dict[str, Any]:
     user = await session.get(User, user_id)
     if user is None:
         raise NotFoundError("User not found")
-    if user.id == admin.id and data.status == UserStatus.SUSPENDED:
-        raise AppError("SELF_SUSPEND", "You can't suspend your own account.")
+    if (user.id == admin.id or user.is_super_admin) and data.status == UserStatus.SUSPENDED:
+        raise AppError("SELF_SUSPEND", "You can't suspend the Super Admin account.")
     before = {"status": user.status.value, "email_verified": user.email_verified}
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(user, k, v)
@@ -281,31 +284,25 @@ class AdminCreate(BaseModel):
 
 @router.post("/users", status_code=201)
 async def create_admin(
-    data: AdminCreate, session: SessionDep, admin: AdminUser, request: Request
+    data: AdminCreate, session: SessionDep, admin: RecentSuperAdmin, request: Request
 ) -> dict[str, Any]:
-    if await session.scalar(select(User.id).where(User.email == data.email.lower())):
-        raise AppError("EMAIL_TAKEN", "An account with this email already exists.", 409)
-    user = User(
-        email=data.email.lower(),
-        full_name=data.full_name,
-        role=Role.ADMIN,
-        password_hash=hash_password(data.password),
-        email_verified=True,
-    )
-    session.add(user)
-    await session.flush()
-    audit(
-        session,
+    _ = (data, session)
+    await audit_isolated(
+        getattr(request.app.state, "sessionmaker", None),
         admin.id,
-        "user.create_admin",
+        "user.create_admin_denied",
         "user",
-        user.id,
         None,
-        {"email": user.email},
-        client_ip(request),
+        after={"email": data.email.lower(), "reason": "super_admin_exclusive"},
+        ip=client_ip(request),
+        outcome="denied",
     )
-    await session.commit()
-    return _user_row(user)
+    raise AppError(
+        "SUPER_ADMIN_EXCLUSIVE",
+        "Additional Super Admin accounts cannot be created; only the configured "
+        "Super Admin Google identity is permitted.",
+        403,
+    )
 
 
 # ------------------------------------------------------------------ bookings
@@ -401,7 +398,7 @@ class RefundIn(BaseModel):
 
 @router.post("/bookings/{code}/refund")
 async def admin_refund(
-    code: str, data: RefundIn, session: SessionDep, admin: AdminUser, request: Request
+    code: str, data: RefundIn, session: SessionDep, admin: RecentSuperAdmin, request: Request
 ) -> dict[str, Any]:
     booking = await _booking(session, code)
     refundable = booking.amount_paid - booking.amount_refunded
@@ -716,7 +713,7 @@ async def get_settings_(session: SessionDep, _: AdminUser) -> dict[str, Any]:
 
 @router.put("/settings")
 async def update_settings(
-    data: dict[str, Any], session: SessionDep, admin: AdminUser, request: Request
+    data: dict[str, Any], session: SessionDep, admin: RecentSuperAdmin, request: Request
 ) -> dict[str, Any]:
     unknown = set(data) - set(platform_settings.DEFAULTS)
     if unknown:
@@ -849,6 +846,8 @@ async def audit_logs(
                 "entity_id": a.entity_id,
                 "before": a.before,
                 "after": a.after,
+                "outcome": a.outcome,
+                "request_id": a.request_id,
                 "ip": a.ip,
                 "at": a.created_at.isoformat(),
             }

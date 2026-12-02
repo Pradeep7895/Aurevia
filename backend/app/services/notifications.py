@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.models import Hotel, Notification, User
 from app.models.enums import Role, UserStatus
 
@@ -28,11 +29,10 @@ async def notify_admins(
     body: str = "",
     data: dict[str, Any] | None = None,
 ) -> None:
-    admin_ids = (
-        await session.scalars(
-            select(User.id).where(User.role == Role.ADMIN, User.status == UserStatus.ACTIVE)
-        )
-    ).all()
+    stmt = select(User.id).where(User.role == Role.ADMIN, User.status == UserStatus.ACTIVE)
+    if get_settings().super_admin_configured:
+        stmt = stmt.where(User.is_super_admin.is_(True))
+    admin_ids = (await session.scalars(stmt)).all()
     for admin_id in admin_ids:
         notify(session, admin_id, type_, title, body, data)
 

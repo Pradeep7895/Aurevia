@@ -34,13 +34,21 @@ def _signing_key(token_type: str) -> str:
     return settings.jwt_secret if token_type == "access" else settings.purpose_token_key
 
 
-def create_access_token(user_id: uuid.UUID, role: str) -> str:
+def create_access_token(
+    user_id: uuid.UUID,
+    role: str,
+    *,
+    auth_at: datetime | None = None,
+    amr: str = "local",
+) -> str:
     settings = get_settings()
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "role": role,
         "type": "access",
+        "auth_at": int((auth_at or now).timestamp()),
+        "amr": amr,
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_minutes),
     }
