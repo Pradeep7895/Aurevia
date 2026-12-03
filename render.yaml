@@ -1,0 +1,89 @@
+# Render Blueprint for AUREVIA FastAPI backend (Free Web Service)
+# Connect GitHub repo https://github.com/Pradeep7895/Aurevia in Render -> Blueprints.
+services:
+  - type: web
+    name: aurevia-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: ENABLE_INLINE_WORKER
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: APP_BASE_URL
+        sync: false # e.g. https://aurevia.vercel.app
+      - key: API_BASE_URL
+        sync: false # e.g. https://aurevia-api.onrender.com
+      - key: CORS_ORIGINS
+        sync: false # e.g. https://aurevia.vercel.app
+      - key: DATABASE_URL
+        sync: false # Neon or Supabase Postgres connection string (sslmode=require supported)
+      - key: REDIS_URL
+        sync: false # Upstash Redis rediss://... URL
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_PURPOSE_SECRET
+        generateValue: true
+      - key: CHECKIN_HMAC_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false # <APP_BASE_URL>/auth/google/callback
+      - key: AUREVIA_SUPER_ADMIN_EMAIL
+        sync: false
+      - key: AUREVIA_SUPER_ADMIN_GOOGLE_SUB
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_FALLBACK_MODEL
+        value: llama-3.3-70b-versatile
+      - key: SMTP_HOST
+        sync: false # e.g. smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false # e.g. AUREVIA <no-reply@yourdomain.com>
+      - key: S3_ENDPOINT
+        sync: false # Supabase S3 endpoint or Cloudflare R2 endpoint
+      - key: S3_PUBLIC_URL
+        sync: false
+      - key: S3_PRESIGN_ENDPOINT
+        sync: false
+      - key: S3_PUBLIC_BUCKET_PREFIX
+        value: "true"
+      - key: S3_REGION
+        value: ap-south-1
+      - key: S3_BUCKET
+        value: hms
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

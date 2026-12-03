@@ -9,9 +9,11 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { UserMenu } from '@/components/user-menu'
+import { ChatWidget } from '@/features/chat/ChatWidget'
 import { BRAND } from '@/lib/brand'
 import { useScrolled } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth'
 
 export interface NavEntry {
   to: string
@@ -58,6 +60,7 @@ export function DashboardLayout({
   const [open, setOpen] = useState(false)
   const scrolled = useScrolled()
   const { pathname } = useLocation()
+  const role = useAuthStore((s) => s.user?.role)
   useEffect(() => {
     document.title = `${title} — ${BRAND.name}`
   }, [title])
@@ -125,6 +128,7 @@ export function DashboardLayout({
             <Outlet />
           </motion.div>
         </main>
+        {role === 'hotel' || role === 'admin' ? <ChatWidget /> : null}
       </div>
     </div>
   )

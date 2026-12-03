@@ -10,6 +10,24 @@ import type { BookingSummary } from '@/features/booking/types'
 import { usePayment } from '@/features/booking/usePayment'
 import { MockPaymentDialog } from '@/features/booking/MockPaymentDialog'
 import type { Availability, Quote, SearchItem } from '@/features/hotels/types'
+import {
+  AdminAuditLogsCard,
+  AdminBookingsCard,
+  AdminHotelsCard,
+  AdminOverviewCard,
+  AdminPaymentsCard,
+  AdminPayoutsCard,
+  AdminQueuesCard,
+  AdminUsersCard,
+} from '@/features/chat/AdminChatCards'
+import {
+  ManagerBookingDetailCard,
+  ManagerBookingsCard,
+  ManagerEarningsCard,
+  ManagerReviewsCard,
+  ManagerRoomsCard,
+  ManagerTodayCard,
+} from '@/features/chat/ManagerChatCards'
 import type { Card, Interrupt } from '@/features/chat/useChat'
 import { errorMessage } from '@/lib/api'
 import { formatINR, MEAL_LABEL, shortDate } from '@/lib/format'
@@ -350,6 +368,34 @@ export function ChatCard({
       return <CancelConfirm data={d} interrupt={interrupt} onResume={onResume} />
     case 'booking_list':
       return <BookingList data={d as never} />
+    case 'manager_today':
+      return <ManagerTodayCard data={d as never} />
+    case 'manager_bookings':
+      return <ManagerBookingsCard data={d as never} />
+    case 'manager_booking_detail':
+      return <ManagerBookingDetailCard data={d as never} />
+    case 'manager_rooms':
+      return <ManagerRoomsCard data={d as never} />
+    case 'manager_earnings':
+      return <ManagerEarningsCard data={d as never} />
+    case 'manager_reviews':
+      return <ManagerReviewsCard data={d as never} />
+    case 'admin_overview':
+      return <AdminOverviewCard data={d as never} />
+    case 'admin_queues':
+      return <AdminQueuesCard data={d as never} />
+    case 'admin_hotels':
+      return <AdminHotelsCard data={d as never} />
+    case 'admin_bookings':
+      return <AdminBookingsCard data={d as never} />
+    case 'admin_users':
+      return <AdminUsersCard data={d as never} />
+    case 'admin_payments':
+      return <AdminPaymentsCard data={d as never} />
+    case 'admin_audit_logs':
+      return <AdminAuditLogsCard data={d as never} />
+    case 'admin_payouts':
+      return <AdminPayoutsCard data={d as never} />
     default:
       return null
   }

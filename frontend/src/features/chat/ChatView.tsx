@@ -1,13 +1,20 @@
 import { motion } from 'framer-motion'
 import {
   ArrowUpRight,
+  BarChart3,
+  BedDouble,
+  Building2,
   Calendar,
   Compass,
+  CreditCard,
   Loader2,
   LocateFixed,
   RotateCcw,
   Send,
+  ShieldAlert,
   Sparkles,
+  Users,
+  Wrench,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -22,12 +29,55 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth'
 import { useLocationStore } from '@/stores/location'
 
-const SUGGESTIONS = [
+const GUEST_SUGGESTIONS = [
   { icon: LocateFixed, text: 'Hotels near me for tonight' },
   { icon: Compass, text: 'Best family hotel in Goa this weekend' },
   { icon: Sparkles, text: 'Couple-friendly stay in Jaipur under ₹5,000 with breakfast' },
   { icon: Calendar, text: 'Show my upcoming bookings' },
 ]
+
+const MANAGER_SUGGESTIONS = [
+  { icon: Calendar, text: "Today's front-desk summary & arrivals" },
+  { icon: Users, text: 'Show recent bookings and guest details' },
+  { icon: BedDouble, text: 'Who is currently checked in?' },
+  { icon: Wrench, text: 'Which rooms are dirty or under maintenance?' },
+  { icon: BarChart3, text: "Show unassigned arrivals and tonight's occupancy" },
+]
+
+const ADMIN_SUGGESTIONS = [
+  { icon: BarChart3, text: 'Platform overview & GMV for the last 30 days' },
+  { icon: Building2, text: 'Show pending hotels, cancel requests & reported reviews' },
+  { icon: ShieldAlert, text: 'Check recent security & Super Admin audit logs' },
+  { icon: CreditCard, text: 'Show failed payments and recent refunds' },
+  { icon: Users, text: 'Show top hotels and payouts report this month' },
+]
+
+const VIEW_ROLE_CONFIG = {
+  hotel: {
+    suggestions: MANAGER_SUGGESTIONS,
+    greetingSuffix: "how's the front desk today?",
+    intro:
+      "Ask about today's bookings, checked-in guests, room maintenance, housekeeping status or recent performance.",
+    placeholder: "Ask about today's bookings, guests, rooms or housekeeping…",
+    allowLocation: false,
+  },
+  admin: {
+    suggestions: ADMIN_SUGGESTIONS,
+    greetingSuffix: "here's the platform pulse.",
+    intro:
+      'Ask about GMV, pending hotel approvals, cancel requests, reported reviews, payments, users or security audit logs.',
+    placeholder: 'Ask about GMV, pending hotels, payments, users or audit logs…',
+    allowLocation: false,
+  },
+  guest: {
+    suggestions: GUEST_SUGGESTIONS,
+    greetingSuffix: 'where are you headed?',
+    intro:
+      'Ask for a city, a budget or a date. I can compare floors and meal plans, read reviews and book a room for you.',
+    placeholder: 'Ask about hotels, dates or your bookings…',
+    allowLocation: true,
+  },
+} as const
 
 /** Very small markdown: **bold** and line breaks. */
 function Rich({ text }: { text: string }) {
@@ -60,10 +110,13 @@ export function ChatView({
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const user = useAuthStore((s) => s.user)
+  const mode = user?.role === 'hotel' || user?.role === 'admin' ? user.role : 'guest'
+  const cfg = VIEW_ROLE_CONFIG[mode]
+  const suggestions = cfg.suggestions
   const { coords, request } = useLocationStore()
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
   }, [chat.items, chat.status, chat.streaming])
 
   const submit = (value: string) => {
@@ -100,15 +153,12 @@ export function ChatView({
             <div>
               <AssistantMark className="size-11" />
               <h3 className="mt-4 font-[family-name:var(--font-display)] text-2xl leading-tight font-normal tracking-tight">
-                Hi{user ? ` ${user.full_name.split(' ')[0]}` : ''}, where are you headed?
+                Hi{user ? ` ${user.full_name.split(' ')[0]}` : ''}, {cfg.greetingSuffix}
               </h3>
-              <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
-                Ask for a city, a budget or a date. I can compare floors and meal plans, read
-                reviews and book a room for you.
-              </p>
+              <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">{cfg.intro}</p>
             </div>
             <ul className="grid gap-2">
-              {SUGGESTIONS.map(({ icon: Icon, text }) => (
+              {suggestions.map(({ icon: Icon, text }) => (
                 <li key={text}>
                   <button
                     type="button"
@@ -234,7 +284,7 @@ export function ChatView({
                 submit(text)
               }
             }}
-            placeholder="Ask about hotels, dates or your bookings…"
+            placeholder={cfg.placeholder}
             rows={1}
             maxLength={2000}
             className="max-h-32 min-h-[42px] resize-none border-0 bg-transparent px-3 py-2.5 text-sm shadow-none focus-visible:ring-0"
@@ -255,17 +305,23 @@ export function ChatView({
           </Button>
         </form>
         <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-1.5 px-1 text-xs">
-          <button
-            type="button"
-            onClick={() => void request()}
-            className={cn(
-              'flex items-center gap-1.5 transition-colors',
-              coords ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            <LocateFixed className="size-3.5" />{' '}
-            {coords ? 'Using your location' : 'Share location for “near me”'}
-          </button>
+          {cfg.allowLocation ? (
+            <button
+              type="button"
+              onClick={() => void request()}
+              className={cn(
+                'flex items-center gap-1.5 transition-colors',
+                coords ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <LocateFixed className="size-3.5" />{' '}
+              {coords ? 'Using your location' : 'Share location for “near me”'}
+            </button>
+          ) : (
+            <span className="text-muted-foreground truncate">
+              {mode === 'admin' ? 'Platform Control' : (user?.hotel?.name ?? 'Hotel Operations')}
+            </span>
+          )}
           {chat.items.length ? (
             <button
               type="button"

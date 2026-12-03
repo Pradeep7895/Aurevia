@@ -35,14 +35,15 @@ def _client(endpoint: str) -> Any:
         endpoint_url=endpoint,
         aws_access_key_id=s.s3_access_key,
         aws_secret_access_key=s.s3_secret_key,
-        region_name="us-east-1",
+        region_name=s.s3_region,
         config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
     )
 
 
 def public_url(key: str) -> str:
     s = get_settings()
-    return f"{s.s3_public_url.rstrip('/')}/{s.s3_bucket}/{key}"
+    base = s.s3_public_url.rstrip("/")
+    return f"{base}/{s.s3_bucket}/{key}" if s.s3_public_bucket_prefix else f"{base}/{key}"
 
 
 async def read_upload(file: UploadFile, *, private: bool = False) -> bytes:
@@ -136,13 +137,15 @@ async def remove(key: str, private: bool = False) -> None:
 
 def key_from_url(url: str) -> str | None:
     s = get_settings()
-    prefix = f"{s.s3_public_url.rstrip('/')}/{s.s3_bucket}/"
+    base = s.s3_public_url.rstrip("/")
+    prefix = f"{base}/{s.s3_bucket}/" if s.s3_public_bucket_prefix else f"{base}/"
     return url[len(prefix) :] if url.startswith(prefix) else None
 
 
 def signed_url(key: str, minutes: int = 10) -> str:
     s = get_settings()
-    url: str = _client(s.s3_public_url).generate_presigned_url(
+    endpoint = s.s3_presign_endpoint or s.s3_public_url
+    url: str = _client(endpoint).generate_presigned_url(
         "get_object",
         Params={
             "Bucket": bucket(private=True),

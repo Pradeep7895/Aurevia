@@ -15,16 +15,19 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from psycopg_pool import AsyncConnectionPool
 
+from app.agent.admin_tools import ADMIN_TOOLS
 from app.agent.context import AgentContext
 from app.agent.graph import build_graph
 from app.agent.llm import get_llm
+from app.agent.manager_tools import MANAGER_TOOLS
 from app.agent.tools import ALL_TOOLS, PUBLIC_TOOLS
 from app.core.config import get_settings
+from app.core.db import psycopg_dsn
 
 _lock = asyncio.Lock()
 _pool: AsyncConnectionPool | None = None
 _checkpointer: BaseCheckpointSaver[Any] | None = None
-_graphs: dict[bool, CompiledStateGraph[Any, Any, Any, Any]] = {}
+_graphs: dict[str, CompiledStateGraph[Any, Any, Any, Any]] = {}
 
 CARD_RE = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 
@@ -35,7 +38,7 @@ def mask_sensitive(text: str) -> str:
 
 
 def _conninfo() -> str:
-    return get_settings().database_url.replace("postgresql+asyncpg://", "postgresql://")
+    return psycopg_dsn(get_settings().database_url)
 
 
 async def get_checkpointer() -> BaseCheckpointSaver[Any]:
@@ -55,13 +58,21 @@ async def get_checkpointer() -> BaseCheckpointSaver[Any]:
     return _checkpointer
 
 
-async def get_graph(signed_in: bool) -> CompiledStateGraph[Any, Any, Any, Any]:
-    if signed_in not in _graphs:
+async def get_graph(mode: str | bool) -> CompiledStateGraph[Any, Any, Any, Any]:
+    key = ("guest" if mode else "public") if isinstance(mode, bool) else mode
+    if key not in _graphs:
         checkpointer = await get_checkpointer()
-        _graphs[signed_in] = build_graph(
-            get_llm(), ALL_TOOLS if signed_in else PUBLIC_TOOLS, checkpointer
+        tools = (
+            ADMIN_TOOLS
+            if key == "admin"
+            else MANAGER_TOOLS
+            if key == "hotel"
+            else ALL_TOOLS
+            if key == "guest"
+            else PUBLIC_TOOLS
         )
-    return _graphs[signed_in]
+        _graphs[key] = build_graph(get_llm(), tools, checkpointer)
+    return _graphs[key]
 
 
 async def close() -> None:

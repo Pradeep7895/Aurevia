@@ -8,15 +8,44 @@ import { ChatView } from '@/features/chat/ChatView'
 import { useChat } from '@/features/chat/useChat'
 import { BRAND } from '@/lib/brand'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth'
 
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
-/** Floating assistant on guest pages: a round launcher that opens a panel growing out of it. */
+const WIDGET_COPY = {
+  hotel: {
+    ariaLabel: 'Hotel operations assistant',
+    subtitle: 'Bookings, guests, rooms & housekeeping at a glance',
+    fullScreenPath: '/hotel/assistant',
+  },
+  admin: {
+    ariaLabel: 'Super Admin platform assistant',
+    subtitle: 'Platform metrics, approvals queue, payments & security logs',
+    fullScreenPath: '/admin/assistant',
+  },
+  guest: {
+    ariaLabel: 'Booking assistant',
+    subtitle: 'Finds, compares and books hotels for you',
+    fullScreenPath: '/assistant',
+  },
+} as const
+
+/** Floating assistant on guest, hotel manager, and Super Admin pages. */
 export function ChatWidget() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
+  const role = useAuthStore((s) => s.user?.role)
+  const mode = role === 'hotel' || role === 'admin' ? role : 'guest'
+  const copy = WIDGET_COPY[mode]
   const chat = useChat()
-  if (pathname.startsWith('/assistant') || pathname.startsWith('/checkout')) return null
+  if (
+    pathname.startsWith('/assistant') ||
+    pathname.startsWith('/hotel/assistant') ||
+    pathname.startsWith('/admin/assistant') ||
+    pathname.startsWith('/checkout')
+  ) {
+    return null
+  }
 
   const name = BRAND.products.intelligence.name
 
@@ -26,7 +55,7 @@ export function ChatWidget() {
         {open && (
           <motion.section
             key="chat-widget"
-            aria-label="Booking assistant"
+            aria-label={copy.ariaLabel}
             initial={{ opacity: 0, scale: 0.92, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.32, ease: EASE } }}
             exit={{ opacity: 0, scale: 0.95, y: 10, transition: { duration: 0.18, ease: EASE } }}
@@ -39,14 +68,12 @@ export function ChatWidget() {
                   <p className="truncate font-[family-name:var(--font-display)] text-[17px] leading-tight">
                     {name}
                   </p>
-                  <p className="truncate text-xs text-[#A6B8AF]">
-                    Finds, compares and books hotels for you
-                  </p>
+                  <p className="truncate text-xs text-[#A6B8AF]">{copy.subtitle}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
                 <Link
-                  to="/assistant"
+                  to={copy.fullScreenPath}
                   title="Open full screen"
                   aria-label="Open full screen"
                   className="inline-flex size-8 items-center justify-center rounded-lg text-[#F0E8D7]/80 transition-colors hover:bg-white/10 hover:text-[#F0E8D7]"

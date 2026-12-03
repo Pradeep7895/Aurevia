@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     checkin_hmac_secret: str = ""
     access_token_minutes: int = 15
     refresh_token_days: int = 14
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = ""
@@ -71,6 +72,9 @@ class Settings(BaseSettings):
     s3_endpoint: str = "http://localhost:8333"
     # Base URL browsers use to fetch public files (differs from s3_endpoint inside Docker)
     s3_public_url: str = "http://localhost:8333"
+    s3_presign_endpoint: str = ""
+    s3_public_bucket_prefix: bool = True
+    s3_region: str = "us-east-1"
     s3_bucket: str = "hms"
     s3_access_key: str = ""
     s3_secret_key: str = ""
@@ -78,9 +82,17 @@ class Settings(BaseSettings):
     # Email / SMS
     smtp_host: str = "localhost"
     smtp_port: int = 1025
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = False
+    smtp_use_ssl: bool = False
     smtp_from: str = "AUREVIA <no-reply@aurevia.local>"
     sms_provider: str = "none"
     sms_api_key: str = ""
+
+    # Free-tier worker / cron fallback (when no separate ARQ worker container is running)
+    enable_inline_worker: bool = False
+    cron_secret: str = ""
 
     # Business defaults (overridable later via admin settings)
     hold_minutes: int = Field(default=10, ge=1)
@@ -150,6 +162,7 @@ class Settings(BaseSettings):
             for name, val in (
                 ("JWT_PURPOSE_SECRET", self.jwt_purpose_secret),
                 ("CHECKIN_HMAC_SECRET", self.checkin_hmac_secret),
+                ("CRON_SECRET", self.cron_secret),
             ):
                 if val:
                     if _is_weak_secret(val):

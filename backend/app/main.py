@@ -12,6 +12,7 @@ from app.core.db import create_engine, create_sessionmaker
 from app.core.errors import register_error_handlers
 from app.core.logging import RequestIdMiddleware, SecurityHeadersMiddleware, setup_logging
 from app.core.redis import create_redis
+from app.services.tasks import set_inline_sessionmaker
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,6 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = create_engine(settings.database_url)
         app.state.sessionmaker = create_sessionmaker(app.state.engine)
         app.state.redis = create_redis(settings.redis_url)
+        set_inline_sessionmaker(app.state.sessionmaker)
         try:
             yield
         finally:

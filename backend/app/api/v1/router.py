@@ -10,6 +10,7 @@ from app.api.v1 import (
     hotel_manage,
     hotel_ops,
     hotels,
+    internal,
     me_extras,
     payments,
     reference,
@@ -31,5 +32,6 @@ for module in (
     admin_hotels,
     admin,
     chat,
+    internal,
 ):
     api_router.include_router(module.router)

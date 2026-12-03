@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from redis.asyncio import Redis
@@ -45,16 +45,34 @@ OAUTH_STATE_COOKIE = "hms_oauth_state"
 COOKIE_PATH = "/api/v1/auth"
 
 
-def _set_cookie(response: Response, key: str, value: str, max_age: int) -> None:
+def _cookie_security() -> tuple[bool, Literal["lax", "strict", "none"]]:
     settings = get_settings()
+    samesite = settings.cookie_samesite
+    secure = settings.is_production or samesite == "none"
+    return secure, samesite
+
+
+def _set_cookie(response: Response, key: str, value: str, max_age: int) -> None:
+    secure, samesite = _cookie_security()
     response.set_cookie(
         key,
         value,
         max_age=max_age,
         httponly=True,
-        secure=settings.is_production,
-        samesite="lax",
+        secure=secure,
+        samesite=samesite,
         path=COOKIE_PATH,
+    )
+
+
+def _delete_cookie(response: Response, key: str) -> None:
+    secure, samesite = _cookie_security()
+    response.delete_cookie(
+        key,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
     )
 
 
@@ -209,7 +227,7 @@ async def logout(
 ) -> Message:
     await auth_service.revoke_refresh(session, hms_refresh)
     await session.commit()
-    response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
+    _delete_cookie(response, REFRESH_COOKIE)
     return Message(message="Signed out.")
 
 
@@ -390,7 +408,7 @@ async def google_callback(
     )
     me = await auth_service.load_me(session, auth_user)
     await session.commit()
-    response.delete_cookie(OAUTH_STATE_COOKIE, path=COOKIE_PATH)
+    _delete_cookie(response, OAUTH_STATE_COOKIE)
     _set_refresh_cookie(response, raw)
     return _google_auth_response(
         access, me, next_path=saved_state.get("next"), linked=newly_linked
@@ -438,6 +456,6 @@ async def google_link(
     )
     me = await auth_service.load_me(session, auth_user)
     await session.commit()
-    response.delete_cookie(OAUTH_STATE_COOKIE, path=COOKIE_PATH)
+    _delete_cookie(response, OAUTH_STATE_COOKIE)
     _set_refresh_cookie(response, raw)
     return _google_auth_response(access, me, next_path=next_path, linked=True)

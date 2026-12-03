@@ -10,6 +10,7 @@ import {
   MessageSquareWarning,
   ScrollText,
   Settings,
+  Sparkles,
   Star,
   TicketPercent,
   Users,
@@ -135,6 +136,7 @@ const hotelNav: NavEntry[] = [
   { to: '/hotel/property', label: 'Property', icon: Building2 },
   { to: '/hotel/reviews', label: 'Reviews', icon: Star },
   { to: '/hotel/earnings', label: 'Earnings', icon: BarChart3 },
+  { to: '/hotel/assistant', label: 'Assistant', icon: Sparkles },
 ]
 
 const adminNav: NavEntry[] = [
@@ -147,6 +149,7 @@ const adminNav: NavEntry[] = [
   { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
   { to: '/admin/audit', label: 'Audit log', icon: ScrollText },
+  { to: '/admin/assistant', label: 'Assistant', icon: Sparkles },
 ]
 
 function S({ children }: { children: ReactNode }) {
@@ -305,6 +308,14 @@ export const router = createBrowserRouter([
           </S>
         ),
       },
+      {
+        path: 'assistant',
+        element: (
+          <S>
+            <AssistantPage />
+          </S>
+        ),
+      },
     ],
   },
   {
@@ -400,6 +411,14 @@ export const router = createBrowserRouter([
         element: (
           <S>
             <AdminAudit />
+          </S>
+        ),
+      },
+      {
+        path: 'assistant',
+        element: (
+          <S>
+            <AssistantPage />
           </S>
         ),
       },

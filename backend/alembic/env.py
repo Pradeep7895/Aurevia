@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import context
 from app.core.config import get_settings
+from app.core.db import asyncpg_url_and_args
 from app.models import Base
 
 config = context.config
@@ -43,8 +44,9 @@ def _configure(**kwargs: Any) -> None:
 
 
 def run_migrations_offline() -> None:
+    url, _ = asyncpg_url_and_args(get_settings().database_url)
     _configure(
-        url=get_settings().database_url, literal_binds=True, dialect_opts={"paramstyle": "named"}
+        url=url, literal_binds=True, dialect_opts={"paramstyle": "named"}
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -57,7 +59,8 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    engine = create_async_engine(get_settings().database_url)
+    url, connect_args = asyncpg_url_and_args(get_settings().database_url)
+    engine = create_async_engine(url, connect_args=connect_args)
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await engine.dispose()

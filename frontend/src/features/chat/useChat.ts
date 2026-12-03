@@ -11,20 +11,25 @@ export type ChatItem =
   | { role: 'card'; card: Card }
 export type Interrupt = { type: 'payment' | 'cancel' | 'confirm'; booking_code: string }
 
-const THREAD_KEY = 'hms-chat-thread'
+const THREAD_KEY_PREFIX = 'hms-chat-thread'
 
-function readThread(): string | null {
+function keyFor(userId: string | undefined): string {
+  return userId ? `${THREAD_KEY_PREFIX}:${userId}` : `${THREAD_KEY_PREFIX}:anon`
+}
+
+function readThread(userId: string | undefined): string | null {
   try {
-    return localStorage.getItem(THREAD_KEY)
+    return localStorage.getItem(keyFor(userId))
   } catch {
     return null
   }
 }
 
-function writeThread(id: string | null) {
+function writeThread(userId: string | undefined, id: string | null) {
   try {
-    if (id) localStorage.setItem(THREAD_KEY, id)
-    else localStorage.removeItem(THREAD_KEY)
+    const key = keyFor(userId)
+    if (id) localStorage.setItem(key, id)
+    else localStorage.removeItem(key)
   } catch {
     /* ignore */
   }
@@ -54,7 +59,8 @@ async function* sse(response: Response): AsyncGenerator<{ event: string; data: u
 }
 
 export function useChat() {
-  const [threadId, setThreadId] = useState<string | null>(() => readThread())
+  const userId = useAuthStore((s) => s.user?.id)
+  const [threadId, setThreadId] = useState<string | null>(() => readThread(userId))
   const [items, setItems] = useState<ChatItem[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [streaming, setStreaming] = useState(false)
@@ -62,7 +68,17 @@ export function useChat() {
   const [error, setError] = useState<string | null>(null)
   const [available, setAvailable] = useState<boolean | null>(null)
   const loadedFor = useRef<string | null>(null)
-  const userId = useAuthStore((s) => s.user?.id)
+  const prevUserId = useRef<string | undefined>(userId)
+
+  useEffect(() => {
+    if (prevUserId.current === userId) return
+    prevUserId.current = userId
+    loadedFor.current = null
+    setItems([])
+    setInterrupt(null)
+    setError(null)
+    setThreadId(readThread(userId))
+  }, [userId])
 
   useEffect(() => {
     apiFetch<{ available: boolean }>('/api/v1/chat/status')
@@ -82,7 +98,7 @@ export function useChat() {
         setInterrupt(r.pending_interrupt)
       })
       .catch(() => {
-        writeThread(null)
+        writeThread(userId, null)
         setThreadId(null)
       })
   }, [threadId, available, userId])
@@ -90,7 +106,7 @@ export function useChat() {
   const ensureThread = async () => {
     if (threadId) return threadId
     const t = await apiFetch<{ id: string }>('/api/v1/chat/threads', { method: 'POST' })
-    writeThread(t.id)
+    writeThread(userId, t.id)
     loadedFor.current = t.id
     setThreadId(t.id)
     return t.id
@@ -173,7 +189,7 @@ export function useChat() {
   }
 
   const reset = () => {
-    writeThread(null)
+    writeThread(userId, null)
     loadedFor.current = null
     setThreadId(null)
     setItems([])
@@ -182,7 +198,7 @@ export function useChat() {
   }
 
   const open = (id: string) => {
-    writeThread(id)
+    writeThread(userId, id)
     loadedFor.current = null
     setItems([])
     setThreadId(id)
