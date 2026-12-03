@@ -24,6 +24,8 @@ from app.models.enums import PaymentPurpose, PaymentStatus, RefundStatus
 
 logger = logging.getLogger(__name__)
 MOCK_SECRET = "hms-mock-razorpay-secret"
+# Payments the hotel records at the front desk (no gateway involved) use this order-id prefix.
+OFFLINE_ORDER_PREFIX = "offline_"
 
 
 def is_mock() -> bool:

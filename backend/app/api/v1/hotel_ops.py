@@ -39,7 +39,7 @@ from app.models.enums import (
     RequestStatus,
     RoomStatus,
 )
-from app.services import booking_view, platform_settings
+from app.services import booking_view, payments, platform_settings
 from app.services.audit import audit
 from app.services.booking_state import transition
 from app.services.documents import verify_checkin_token
@@ -313,7 +313,7 @@ async def _record_offline_payment(
         Payment(
             booking_id=booking.id,
             purpose=PaymentPurpose.BALANCE,
-            razorpay_order_id=f"offline_{secrets.token_hex(8)}",
+            razorpay_order_id=f"{payments.OFFLINE_ORDER_PREFIX}{secrets.token_hex(8)}",
             amount=amount,
             method=f"{method or 'other'} (at hotel)",
             status=PaymentStatus.CAPTURED,
