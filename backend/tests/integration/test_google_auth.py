@@ -45,7 +45,7 @@ async def _do_google_authorize(
         )
     )
     qs = parse_qs(urlparse(res["authorization_url"]).query)
-    return qs["state"][0]
+    return str(qs["state"][0])
 
 
 async def test_google_new_guest_existing_user_and_logout(
@@ -206,9 +206,7 @@ async def test_google_existing_local_user_requires_proof_and_preserves_roles(
             )
         ),
     )
-    link_state = await _do_google_authorize(
-        client, intent="link", next_path="/profile", headers=mh
-    )
+    link_state = await _do_google_authorize(client, intent="link", next_path="/profile", headers=mh)
     manager_linked = ok(
         await client.post(
             "/api/v1/auth/google/callback",
