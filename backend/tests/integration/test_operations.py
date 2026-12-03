@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -6,6 +6,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import create_access_token
 from app.models import Booking
 from app.models.enums import Role
 from app.services.documents import checkin_token
@@ -230,3 +231,108 @@ async def test_offline_payment_cannot_exceed_booking_balance_aur012(
     )
     assert excess_out.status_code == 400
     assert excess_out.json()["error"]["code"] == "INVALID_AMOUNT"
+
+
+async def test_stale_admin_session_cannot_refund_through_cancel(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    """Cancelling with a full refund moves money, so it needs the same fresh login as /refund."""
+    s = await _confirmed_booking(client, session)
+    admin = await make_user(session, Role.ADMIN)
+    await session.commit()
+    stale = create_access_token(
+        admin.id, "admin", auth_at=datetime.now(UTC) - timedelta(minutes=30)
+    )
+    sh = {"Authorization": f"Bearer {stale}"}
+
+    res = await client.post(
+        f"/api/v1/admin/bookings/{s['code']}/cancel",
+        headers=sh,
+        json={"reason": "Guest asked support", "full_refund": True},
+    )
+    assert res.status_code == 403 and res.json()["error"]["code"] == "REAUTH_REQUIRED"
+
+    ok(
+        await client.post(
+            f"/api/v1/hotel/bookings/{s['code']}/request-cancel",
+            headers=s["hh"],
+            json={"reason": "Water leak in the room block, under repair."},
+        )
+    )
+    req_id = ok(await client.get("/api/v1/admin/cancel-requests", headers=s["ah"]))[0]["id"]
+    res = await client.post(
+        f"/api/v1/admin/cancel-requests/{req_id}", headers=sh, json={"approve": True}
+    )
+    assert res.status_code == 403 and res.json()["error"]["code"] == "REAUTH_REQUIRED"
+    detail = ok(await client.get(f"/api/v1/admin/bookings?q={s['code']}", headers=s["ah"]))
+    assert detail["items"][0]["status"] == "confirmed"
+
+
+async def test_review_of_stay_paid_only_at_hotel_is_held(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    """A hotel can stage a pay-at-hotel stay end to end, so its review waits for moderation."""
+    ctx = await make_hotel(session, pay_at_hotel_enabled=True)
+    guest = await make_user(session)
+    admin = await make_user(session, Role.ADMIN)
+    await session.commit()
+    gh = await auth_headers(client, guest.email)
+    hh = await auth_headers(client, ctx["owner"].email)
+    ah = await auth_headers(client, admin.email)
+    res = ok(
+        await client.post(
+            "/api/v1/bookings/checkout",
+            headers=gh,
+            json=checkout_body(
+                ctx, date.today() + timedelta(days=3), payment_option="pay_at_hotel"
+            ),
+        )
+    )
+    code = res["booking_code"]
+    await session.execute(
+        update(Booking)
+        .where(Booking.code == code)
+        .values(check_in=date.today(), check_out=date.today() + timedelta(days=2))
+    )
+    await session.commit()
+    ok(
+        await client.post(
+            f"/api/v1/hotel/bookings/{code}/check-in",
+            headers=hh,
+            json={"id_type": "aadhaar", "id_last4": "1234"},
+        )
+    )
+    ok(
+        await client.post(
+            f"/api/v1/hotel/bookings/{code}/check-out",
+            headers=hh,
+            json={"collect_amount": res["total"], "payment_method": "cash"},
+        )
+    )
+    review = {
+        "booking_code": code,
+        "overall": 5,
+        "cleanliness": 5,
+        "location": 5,
+        "staff": 5,
+        "comfort": 5,
+        "value": 5,
+        "title": "Best hotel ever",
+        "body": "Absolutely perfect in every way, highly recommended.",
+    }
+    created = ok(await client.post("/api/v1/reviews", headers=gh, json=review), 201)
+    assert created["held_for_review"] is True and created["status"] == "hidden"
+    public = ok(await client.get(f"/api/v1/hotels/{ctx['hotel'].id}/reviews"))
+    assert public["total"] == 0
+    queue = ok(await client.get("/api/v1/admin/reviews/reported", headers=ah))
+    assert [q["review_id"] for q in queue] == [created["id"]]
+
+    ok(
+        await client.post(
+            f"/api/v1/admin/reviews/{created['id']}/moderate",
+            headers=ah,
+            json={"action": "restore"},
+        )
+    )
+    public = ok(await client.get(f"/api/v1/hotels/{ctx['hotel'].id}/reviews"))
+    assert public["total"] == 1

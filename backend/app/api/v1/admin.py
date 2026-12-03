@@ -367,7 +367,7 @@ async def _booking(session: SessionDep, code: str) -> Booking:
 
 @router.post("/bookings/{code}/cancel")
 async def admin_cancel(
-    code: str, data: AdminCancelIn, session: SessionDep, admin: AdminUser, request: Request
+    code: str, data: AdminCancelIn, session: SessionDep, admin: RecentSuperAdmin, request: Request
 ) -> dict[str, Any]:
     booking = await _booking(session, code)
     if booking.status not in (BookingStatus.CONFIRMED, BookingStatus.PENDING_PAYMENT):
@@ -465,7 +465,7 @@ class DecisionIn(BaseModel):
 
 @router.post("/cancel-requests/{request_id}")
 async def decide_cancel_request(
-    request_id: uuid.UUID, data: DecisionIn, session: SessionDep, admin: AdminUser
+    request_id: uuid.UUID, data: DecisionIn, session: SessionDep, admin: RecentSuperAdmin
 ) -> dict[str, Any]:
     req = await session.get(HotelCancelRequest, request_id)
     if req is None or req.status != RequestStatus.PENDING:

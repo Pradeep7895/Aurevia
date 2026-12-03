@@ -171,6 +171,12 @@ class Settings(BaseSettings):
                         )
                     if val == self.jwt_secret:
                         raise ValueError(f"{name} must differ from JWT_SECRET.")
+            if not self.super_admin_configured:
+                # Unconfigured, every active ADMIN row counts as Super Admin (see super_admin.py).
+                raise ValueError(
+                    "Set AUREVIA_SUPER_ADMIN_EMAIL and/or AUREVIA_SUPER_ADMIN_GOOGLE_SUB "
+                    "in staging/production."
+                )
         return self
 
 

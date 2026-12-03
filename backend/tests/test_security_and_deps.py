@@ -249,10 +249,16 @@ def test_production_secret_guard_and_key_separation_aur004(
                 Settings(app_env=env, jwt_secret=weak)
 
     strong = "k" * 40
+    sa = "owner@aurevia.example"
     with pytest.raises(ValidationError):
-        Settings(app_env="production", jwt_secret=strong, jwt_purpose_secret=strong)
+        Settings(
+            app_env="production",
+            jwt_secret=strong,
+            jwt_purpose_secret=strong,
+            aurevia_super_admin_email=sa,
+        )
 
-    prod = Settings(app_env="production", jwt_secret=strong)
+    prod = Settings(app_env="production", jwt_secret=strong, aurevia_super_admin_email=sa)
     assert prod.purpose_token_key != prod.jwt_secret
     assert prod.checkin_signing_key != prod.jwt_secret
     assert prod.purpose_token_key != prod.checkin_signing_key
@@ -296,7 +302,7 @@ def test_email_render_escapes_html_paragraphs_aur007() -> None:
     from app.services import email
 
     html_out = email.render(
-        'Subject <script>alert(1)</script>',
+        "Subject <script>alert(1)</script>",
         [
             'Special request: <a href="https://evil.example">Verify ID</a>',
             "",
@@ -317,7 +323,13 @@ def test_email_render_escapes_html_paragraphs_aur007() -> None:
 def test_production_disables_openapi_and_docs_aur010() -> None:
     from app.main import create_app
 
-    prod_app = create_app(Settings(app_env="production", jwt_secret="p" * 40))
+    prod_app = create_app(
+        Settings(
+            app_env="production",
+            jwt_secret="p" * 40,
+            aurevia_super_admin_email="owner@aurevia.example",
+        )
+    )
     assert prod_app.docs_url is None
     assert prod_app.openapi_url is None
 
@@ -410,3 +422,68 @@ def test_password_hardening_and_non_root_dockerfiles_aur015() -> None:
     frontend_df = (root / "frontend" / "Dockerfile").read_text(encoding="utf-8")
     assert "USER appuser" in backend_df
     assert "USER node" in frontend_df
+
+
+def test_render_blueprint_trusts_its_load_balancer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Behind Render every request comes from a private LB address; visitors must stay distinct."""
+    from pathlib import Path
+
+    import yaml  # type: ignore[import-untyped]
+
+    from app.core import deps
+
+    blueprint = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "render.yaml").read_text(encoding="utf-8")
+    )
+    env = {e["key"]: e.get("value") for e in blueprint["services"][0]["envVars"]}
+    nets = Settings(app_env="test", trusted_proxies=env["TRUSTED_PROXIES"]).trusted_proxy_networks
+    monkeypatch.setattr(deps, "get_settings", lambda: SimpleNamespace(trusted_proxy_networks=nets))
+
+    def via_lb(xff: str) -> str:
+        req = SimpleNamespace(
+            headers={"x-forwarded-for": xff}, client=SimpleNamespace(host="10.204.7.12")
+        )
+        return client_ip(req)  # type: ignore[arg-type]
+
+    assert via_lb("203.0.113.10") == "203.0.113.10"
+    assert via_lb("198.51.100.20") == "198.51.100.20"
+    # A spoofed left-most hop is ignored: the LB appends the real peer on the right.
+    assert via_lb("1.1.1.1, 203.0.113.10") == "203.0.113.10"
+
+
+def test_hsts_sent_in_production_behind_tls_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core import logging as app_logging
+
+    mini = FastAPI()
+    mini.add_middleware(SecurityHeadersMiddleware)
+
+    @mini.get("/ping")
+    def ping() -> dict[str, bool]:
+        return {"ok": True}
+
+    monkeypatch.setattr(app_logging, "get_settings", lambda: SimpleNamespace(is_production=True))
+    r = TestClient(mini).get("/ping")  # proxy forwards plain http
+    assert r.headers["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+
+
+def test_production_requires_configured_super_admin() -> None:
+    from pydantic import ValidationError
+
+    strong = "k" * 40
+    for env in ("production", "staging"):
+        with pytest.raises(ValidationError, match="AUREVIA_SUPER_ADMIN"):
+            Settings(app_env=env, jwt_secret=strong)
+        assert Settings(
+            app_env=env, jwt_secret=strong, aurevia_super_admin_google_sub="1234567890"
+        ).super_admin_configured
+
+
+def test_seed_refuses_production_and_staging(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import seed
+
+    for env in ("production", "staging"):
+        monkeypatch.setattr(seed, "get_settings", lambda env=env: SimpleNamespace(app_env=env))
+        with pytest.raises(SystemExit):
+            seed._refuse_outside_dev()
+    monkeypatch.setattr(seed, "get_settings", lambda: SimpleNamespace(app_env="development"))
+    seed._refuse_outside_dev()

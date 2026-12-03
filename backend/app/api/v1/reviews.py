@@ -14,6 +14,7 @@ from app.core.errors import AppError, NotFoundError
 from app.models import (
     Booking,
     Hotel,
+    Payment,
     Review,
     ReviewHelpful,
     ReviewPhoto,
@@ -21,13 +22,15 @@ from app.models import (
     ReviewReport,
     User,
 )
-from app.models.enums import BookingStatus, ReviewStatus, TravellerType
-from app.services import platform_settings, storage
+from app.models.enums import BookingStatus, PaymentStatus, ReviewStatus, TravellerType
+from app.services import payments, platform_settings, storage
 from app.services.notifications import notify, notify_admins, notify_hotel
 from app.services.ratings import recompute_hotel_rating
 from app.services.tasks import enqueue
 
 router = APIRouter(tags=["reviews"])
+
+HELD_REASON = "Held for a check: this stay was paid only at the hotel, with no online payment."
 
 
 def review_out(r: Review, author: str | None, helpful_by_me: bool = False) -> dict[str, Any]:
@@ -135,11 +138,24 @@ async def create_review(data: ReviewIn, user: GuestUser, session: SessionDep) ->
             f"Reviews must be written within {window} days of check-out.",
             409,
         )
+    # The hotel itself checks guests in/out and records cash, so a stay with no online payment
+    # could be staged by the owner. Such reviews wait in the admin moderation queue.
+    paid_online = await session.scalar(
+        select(Payment.id)
+        .where(
+            Payment.booking_id == booking.id,
+            Payment.status == PaymentStatus.CAPTURED,
+            ~Payment.razorpay_order_id.startswith(payments.OFFLINE_ORDER_PREFIX),
+        )
+        .limit(1)
+    )
+    held = paid_online is None
     review = Review(
         booking_id=booking.id,
         hotel_id=booking.hotel_id,
         user_id=user.id,
         traveller_type=booking.traveller_type,
+        status=ReviewStatus.HIDDEN if held else ReviewStatus.PUBLISHED,
         **data.model_dump(exclude={"booking_code"}),
     )
     session.add(review)
@@ -150,21 +166,30 @@ async def create_review(data: ReviewIn, user: GuestUser, session: SessionDep) ->
         raise AppError("ALREADY_REVIEWED", "You've already reviewed this stay.", 409) from exc
     hotel = await session.get(Hotel, booking.hotel_id)
     assert hotel is not None
-    await recompute_hotel_rating(session, hotel)
-    await notify_hotel(
-        session,
-        hotel.id,
-        "new_review",
-        f"New {data.overall}★ review",
-        data.title,
-        {"review_id": str(review.id)},
-    )
-    if user.id:
+    if held:
+        session.add(ReviewReport(review_id=review.id, user_id=user.id, reason=HELD_REASON))
+        await notify_admins(
+            session,
+            "review_held",
+            "A review is waiting for a check",
+            HELD_REASON,
+            {"review_id": str(review.id)},
+        )
+    else:
+        await recompute_hotel_rating(session, hotel)
+        await notify_hotel(
+            session,
+            hotel.id,
+            "new_review",
+            f"New {data.overall}★ review",
+            data.title,
+            {"review_id": str(review.id)},
+        )
         user.loyalty_points += 50  # small thank-you for reviewing
     await session.commit()
     await enqueue("refresh_review_summaries", str(hotel.id))
     await session.refresh(review, ["photos", "reply"])
-    return review_out(review, user.full_name)
+    return {**review_out(review, user.full_name), "held_for_review": held}
 
 
 @router.post("/reviews/{review_id}/photos", status_code=201)

@@ -65,7 +65,7 @@ export function WriteReviewPage() {
     if (body.trim().length < 20) return setErr('Tell us a bit more (at least 20 characters).')
     setBusy(true)
     try {
-      const review = await apiFetch<{ id: string }>('/api/v1/reviews', {
+      const review = await apiFetch<{ id: string; held_for_review?: boolean }>('/api/v1/reviews', {
         method: 'POST',
         body: { booking_code: b.code, ...scores, food: scores.food || null, title, body },
       })
@@ -74,7 +74,11 @@ export function WriteReviewPage() {
         fd.append('file', file)
         await apiFetch(`/api/v1/reviews/${review.id}/photos`, { method: 'POST', body: fd })
       }
-      toast.success('Thanks for your review! You earned 50 points.')
+      toast.success(
+        review.held_for_review
+          ? 'Thanks for your review! It will appear once our team has checked it.'
+          : 'Thanks for your review! You earned 50 points.',
+      )
       navigate(`/hotels/${b.hotel_slug}#reviews`)
     } catch (e2) {
       setErr(errorMessage(e2))

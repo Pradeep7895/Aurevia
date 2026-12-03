@@ -29,6 +29,13 @@ def _money(paise: int) -> str:
     return f"₹{paise / 100:,.0f}"
 
 
+async def _guest_email(session: AsyncSession, booking: Booking) -> str | None:
+    """The account's own (verified) address. guest_details.email is typed freely at checkout,
+    so mailing it would let anyone send platform email to any address."""
+    guest = await session.get(User, booking.guest_user_id)
+    return guest.email if guest else None
+
+
 async def expire_holds(ctx: dict[str, Any]) -> int:
     async with _sm(ctx)() as session:
         n = await booking_service.expire_holds(session)
@@ -44,7 +51,7 @@ async def send_booking_email(ctx: dict[str, Any], booking_id: str, kind: str) ->
             return
         hotel = await session.get(Hotel, booking.hotel_id)
         assert hotel is not None
-        to = booking.guest_details.get("email")
+        to = await _guest_email(session, booking)
         name = booking.guest_details.get("name", "there")
         url = f"{get_settings().app_base_url}/bookings/{booking.code}"
         dates = f"{booking.check_in:%a %d %b} - {booking.check_out:%a %d %b %Y}"
@@ -173,9 +180,9 @@ async def review_requests(ctx: dict[str, Any]) -> int:
                 "Your review helps other travellers.",
                 {"code": b.code},
             )
-            if b.guest_details.get("email"):
+            if to := await _guest_email(session, b):
                 await send_email(
-                    b.guest_details["email"],
+                    to,
                     f"How was your stay at {name}?",
                     render(
                         f"How was {name}?",
@@ -212,9 +219,9 @@ async def checkin_reminders(ctx: dict[str, Any]) -> int:
                 f"From {hotel.check_in_time:%H:%M}. Carry a photo ID.",
                 {"code": b.code},
             )
-            if b.guest_details.get("email"):
+            if to := await _guest_email(session, b):
                 await send_email(
-                    b.guest_details["email"],
+                    to,
                     f"See you tomorrow at {hotel.name}",
                     render(
                         "Your stay starts tomorrow",
