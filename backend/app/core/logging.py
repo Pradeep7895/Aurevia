@@ -8,6 +8,8 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.config import get_settings
+
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
@@ -53,7 +55,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
         csp = _DOCS_CSP if request.url.path == "/api/docs" else _API_CSP
         response.headers.setdefault("Content-Security-Policy", csp)
-        if request.url.scheme == "https":
+        # Behind a TLS-terminating proxy the scheme is plain http; browsers ignore HSTS on http.
+        if request.url.scheme == "https" or get_settings().is_production:
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
             )

@@ -1,5 +1,6 @@
 """FastAPI application entrypoint."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -18,6 +19,11 @@ from app.services.tasks import set_inline_sessionmaker
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
+    if settings.is_production and not settings.trusted_proxy_networks:
+        logging.getLogger(__name__).warning(
+            "TRUSTED_PROXIES is empty in production: behind a load balancer every visitor "
+            "shares one IP, so per-IP rate limits apply to the whole site."
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
