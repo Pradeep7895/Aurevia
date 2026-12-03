@@ -36,7 +36,17 @@ export function GoogleCallbackPage() {
   const completeSession = useAuthStore((s) => s.completeSession)
   const startedRef = useRef(false)
 
-  const [error, setError] = useState<string | null>(null)
+  // Errors visible straight from the URL are derived during render, not set from the effect.
+  const oauthError = params.get('error')
+  const paramError = oauthError
+    ? oauthError === 'access_denied'
+      ? 'Google sign-in was cancelled. You can try again or sign in with your email.'
+      : 'Google authentication could not be completed. Please try again.'
+    : !params.get('code') || !params.get('state')
+      ? 'Invalid Google callback parameters. Please start sign-in again.'
+      : null
+  const [requestError, setError] = useState<string | null>(null)
+  const error = paramError ?? requestError
   const [linkPrompt, setLinkPrompt] = useState<LinkPrompt | null>(null)
   const [linkError, setLinkError] = useState<string | null>(null)
 
@@ -47,25 +57,10 @@ export function GoogleCallbackPage() {
   } = useForm<z.infer<typeof linkSchema>>({ resolver: zodResolver(linkSchema) })
 
   useEffect(() => {
-    if (startedRef.current) return
+    if (startedRef.current || paramError) return
     startedRef.current = true
-
-    const oauthError = params.get('error')
-    if (oauthError) {
-      setError(
-        oauthError === 'access_denied'
-          ? 'Google sign-in was cancelled. You can try again or sign in with your email.'
-          : 'Google authentication could not be completed. Please try again.',
-      )
-      return
-    }
-
     const code = params.get('code')
     const state = params.get('state')
-    if (!code || !state) {
-      setError('Invalid Google callback parameters. Please start sign-in again.')
-      return
-    }
 
     apiFetch<GoogleAuthOut>('/api/v1/auth/google/callback', {
       method: 'POST',
@@ -76,9 +71,7 @@ export function GoogleCallbackPage() {
         const user = completeSession(res)
         toast.dismiss()
         toast.success(
-          res.linked
-            ? 'Google account linked!'
-            : `Welcome, ${user.full_name.split(' ')[0]}!`,
+          res.linked ? 'Google account linked!' : `Welcome, ${user.full_name.split(' ')[0]}!`,
         )
         const next = safeNextRedirect(res.next_path ?? null)
         navigate(next ?? homePathFor(user.role), { replace: true })
@@ -97,7 +90,7 @@ export function GoogleCallbackPage() {
         }
         setError(errorMessage(e))
       })
-  }, [completeSession, navigate, params])
+  }, [completeSession, navigate, params, paramError])
 
   const submitLink = async (values: z.infer<typeof linkSchema>) => {
     if (!linkPrompt) return

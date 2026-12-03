@@ -240,7 +240,9 @@ async def list_platform_hotels(config: RunnableConfig, **kwargs: Any) -> tuple[s
             stmt = stmt.where(
                 or_(Hotel.name.ilike(like), Hotel.city.ilike(like), User.email.ilike(like))
             )
-        rows = (await session.execute(stmt.order_by(Hotel.created_at.desc()).limit(args.limit))).all()
+        rows = (
+            await session.execute(stmt.order_by(Hotel.created_at.desc()).limit(args.limit))
+        ).all()
 
     items = [
         {
@@ -336,7 +338,9 @@ async def list_platform_bookings(config: RunnableConfig, **kwargs: Any) -> tuple
         f"{i['check_in']}->{i['check_out']} | {i['status']} | {_rs(i['total'])}"
         for i in items
     ]
-    text = f"Found {len(items)} booking(s):\n" + ("\n".join(lines) if lines else "No bookings found.")
+    text = f"Found {len(items)} booking(s):\n" + (
+        "\n".join(lines) if lines else "No bookings found."
+    )
     return text, {"card": "admin_bookings", "data": {"items": items}}
 
 
@@ -399,9 +403,7 @@ class PlatformPaymentsArgs(BaseModel):
     limit: int = Field(default=10, ge=1, le=20)
 
 
-async def get_platform_payments_summary(
-    config: RunnableConfig, **kwargs: Any
-) -> tuple[str, Card]:
+async def get_platform_payments_summary(config: RunnableConfig, **kwargs: Any) -> tuple[str, Card]:
     """Inspect recent Razorpay payments, failed transactions, and recent refunds."""
     args = PlatformPaymentsArgs(**kwargs)
     ctx = get_ctx(config)
@@ -470,9 +472,7 @@ class AuditLogsArgs(BaseModel):
     limit: int = Field(default=15, ge=1, le=30)
 
 
-async def search_security_audit_logs(
-    config: RunnableConfig, **kwargs: Any
-) -> tuple[str, Card]:
+async def search_security_audit_logs(config: RunnableConfig, **kwargs: Any) -> tuple[str, Card]:
     """Query immutable audit_logs for security events, denied logins, and admin changes."""
     args = AuditLogsArgs(**kwargs)
     ctx = get_ctx(config)
@@ -521,9 +521,7 @@ class PayoutsArgs(BaseModel):
     limit: int = Field(default=10, ge=1, le=20)
 
 
-async def get_platform_payouts_summary(
-    config: RunnableConfig, **kwargs: Any
-) -> tuple[str, Card]:
+async def get_platform_payouts_summary(config: RunnableConfig, **kwargs: Any) -> tuple[str, Card]:
     """Return gross, commission, and net payable breakdown per hotel."""
     args = PayoutsArgs(**kwargs)
     ctx = get_ctx(config)

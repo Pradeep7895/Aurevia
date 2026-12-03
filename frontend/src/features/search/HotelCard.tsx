@@ -21,7 +21,12 @@ export function PhotoStrip({
   const [error, setError] = useState(false)
   const src = photos[i] ?? photos[0]
   return (
-    <div className={cn('group bg-muted relative flex items-center justify-center overflow-hidden', className)}>
+    <div
+      className={cn(
+        'group bg-muted relative flex items-center justify-center overflow-hidden',
+        className,
+      )}
+    >
       {src && !error ? (
         <img
           src={src}
@@ -31,7 +36,7 @@ export function PhotoStrip({
           className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
       ) : (
-        <Building2 className="size-10 text-muted-foreground/30" />
+        <Building2 className="text-muted-foreground/30 size-10" />
       )}
       {photos.length > 1 ? (
         <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1">
@@ -93,7 +98,7 @@ export function HotelCard({
           onClick={onToggleWishlist}
           aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
           aria-pressed={wishlisted}
-          className="absolute top-3 left-3 rounded-full bg-white/90 p-2 shadow-sm transition hover:scale-105 dark:bg-slate-900/80 z-10"
+          className="absolute top-3 left-3 z-10 rounded-full bg-white/90 p-2 shadow-sm transition hover:scale-105 dark:bg-slate-900/80"
         >
           <Heart
             className={cn(
@@ -103,7 +108,7 @@ export function HotelCard({
           />
         </button>
       ) : null}
-      <div className="flex flex-col justify-between gap-2.5 p-3.5 sm:p-4 min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs font-medium">
@@ -111,7 +116,7 @@ export function HotelCard({
               <span>{titleCase(hotel.property_type)}</span>
               {hotel.featured ? <Badge variant="info">Featured</Badge> : null}
             </div>
-            <h3 className="mt-1 line-clamp-2 text-base sm:text-lg font-bold tracking-tight text-foreground">
+            <h3 className="text-foreground mt-1 line-clamp-2 text-base font-bold tracking-tight sm:text-lg">
               <Link to={href} className="after:absolute after:inset-0 focus-visible:underline">
                 {hotel.name}
               </Link>
@@ -126,8 +131,9 @@ export function HotelCard({
           <RatingPill rating={hotel.rating_avg} count={hotel.rating_count} size="sm" stacked />
         </div>
         {hotel.distance_from_user_km !== null ? (
-          <p className="text-primary flex items-center gap-1 text-xs sm:text-sm font-semibold">
-            <Navigation className="size-3.5 shrink-0" /> {hotel.distance_from_user_km} km away from you
+          <p className="text-primary flex items-center gap-1 text-xs font-semibold sm:text-sm">
+            <Navigation className="size-3.5 shrink-0" /> {hotel.distance_from_user_km} km away from
+            you
           </p>
         ) : null}
         <div className="flex flex-wrap gap-1.5 py-0.5">
@@ -152,7 +158,7 @@ export function HotelCard({
             </Badge>
           ) : null}
         </div>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-1 border-t border-border/40">
+        <div className="border-border/40 mt-auto flex items-end justify-between gap-3 border-t pt-1">
           <div className="min-w-0 flex-1 text-xs">
             {soldOut ? (
               <span className="text-destructive font-semibold">Sold out for your dates</span>
@@ -161,15 +167,17 @@ export function HotelCard({
                 Only {hotel.rooms_left} left at this price
               </span>
             ) : hotel.room_type ? (
-              <span className="text-muted-foreground truncate block">{hotel.room_type}</span>
+              <span className="text-muted-foreground block truncate">{hotel.room_type}</span>
             ) : null}
           </div>
           {hotel.from_price !== null ? (
-            <div className="text-right shrink-0 whitespace-nowrap">
-              <div className="text-lg sm:text-xl font-extrabold tracking-tight text-foreground">
+            <div className="shrink-0 text-right whitespace-nowrap">
+              <div className="text-foreground text-lg font-extrabold tracking-tight sm:text-xl">
                 {formatINR(hotel.from_price)}
               </div>
-              <div className="text-muted-foreground text-[11px] sm:text-xs">per night · + taxes</div>
+              <div className="text-muted-foreground text-[11px] sm:text-xs">
+                per night · + taxes
+              </div>
             </div>
           ) : null}
         </div>

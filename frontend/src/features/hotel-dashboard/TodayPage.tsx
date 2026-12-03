@@ -136,7 +136,7 @@ export function TodayPage() {
         />
         <Stat label="Rooms to clean" value={s.dirty_rooms} icon={Sparkles} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2 min-[1850px]:grid-cols-4">
+      <div className="grid gap-4 min-[1850px]:grid-cols-4 lg:grid-cols-2">
         <List title="Arrivals today" items={data.arrivals} empty="No arrivals today." />
         <List title="Departures" items={data.departures} empty="No departures due." />
         <List title="In house" items={data.in_house} empty="No guests checked in." />

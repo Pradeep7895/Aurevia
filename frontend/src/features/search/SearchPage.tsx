@@ -388,7 +388,11 @@ export function SearchPage() {
                 value={query?.sort ?? 'recommended'}
                 onValueChange={(val) => set('sort', val)}
               >
-                <SelectTrigger id="sort" size="sm" className="h-8 min-w-[155px] text-xs font-semibold">
+                <SelectTrigger
+                  id="sort"
+                  size="sm"
+                  className="h-8 min-w-[155px] text-xs font-semibold"
+                >
                   <SelectValue placeholder="Sort" />
                 </SelectTrigger>
                 <SelectContent align="end" position="popper" className="min-w-[170px]">
@@ -437,14 +441,14 @@ export function SearchPage() {
                     key={i}
                     className="bg-card grid gap-4 rounded-2xl border p-3 sm:grid-cols-[220px_1fr] lg:grid-cols-[200px_1fr] xl:grid-cols-[210px_1fr] 2xl:grid-cols-[240px_1fr]"
                   >
-                    <Skeleton className="aspect-[4/3] w-full rounded-xl sm:aspect-auto sm:h-full min-h-44" />
-                    <div className="flex flex-col justify-between py-1 space-y-3">
+                    <Skeleton className="aspect-[4/3] min-h-44 w-full rounded-xl sm:aspect-auto sm:h-full" />
+                    <div className="flex flex-col justify-between space-y-3 py-1">
                       <div className="space-y-2">
                         <Skeleton className="h-4 w-20 rounded-md" />
                         <Skeleton className="h-6 w-3/5 rounded-md" />
                         <Skeleton className="h-4 w-2/5 rounded-md" />
                       </div>
-                      <div className="flex justify-between items-end pt-4">
+                      <div className="flex items-end justify-between pt-4">
                         <Skeleton className="h-4 w-28 rounded-md" />
                         <Skeleton className="h-7 w-24 rounded-md" />
                       </div>

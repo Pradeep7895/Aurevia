@@ -9,6 +9,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.models.enums import Role, UserStatus
 from app.services import payments as payments_service
 from tests.factories import make_hotel, make_user
@@ -48,9 +49,7 @@ async def test_openapi_schema_and_security_headers(client: AsyncClient) -> None:
     assert "access-control-allow-origin" not in bad_cors.headers
 
 
-async def test_idor_across_guests_and_hotels(
-    client: AsyncClient, session: AsyncSession
-) -> None:
+async def test_idor_across_guests_and_hotels(client: AsyncClient, session: AsyncSession) -> None:
     ctx_a = await make_hotel(session)
     ctx_b = await make_hotel(session)
     guest_a = await make_user(session)
@@ -75,21 +74,15 @@ async def test_idor_across_guests_and_hotels(
     # Guest B cannot inspect, cancel, download docs, or pay for Guest A's booking
     assert (await client.get(f"/api/v1/bookings/{code}", headers=hb)).status_code == 404
     assert (
-        await client.post(
-            f"/api/v1/bookings/{code}/cancel", headers=hb, json={"reason": "hijack"}
-        )
+        await client.post(f"/api/v1/bookings/{code}/cancel", headers=hb, json={"reason": "hijack"})
     ).status_code == 404
     assert (
-        await client.post(
-            "/api/v1/payments/mock/complete", headers=hb, json={"order_id": order_id}
-        )
+        await client.post("/api/v1/payments/mock/complete", headers=hb, json={"order_id": order_id})
     ).status_code == 403
 
     # Hotel B manager cannot inspect or cancel Hotel A's booking
     assert (await client.get(f"/api/v1/bookings/{code}", headers=mb)).status_code == 404
-    assert (
-        await client.get(f"/api/v1/hotel/bookings/{code}", headers=mb)
-    ).status_code == 404
+    assert (await client.get(f"/api/v1/hotel/bookings/{code}", headers=mb)).status_code == 404
     # Hotel A manager can inspect its own booking
     assert (await client.get(f"/api/v1/hotel/bookings/{code}", headers=ma)).status_code == 200
 
@@ -152,7 +145,7 @@ async def test_razorpay_webhook_security_and_idempotency(
     order_id = checkout["razorpay"]["order_id"]
 
     # Configure a test webhook secret
-    monkeypatch.setattr(payments_service.get_settings(), "razorpay_webhook_secret", "whsec_phase3")
+    monkeypatch.setattr(get_settings(), "razorpay_webhook_secret", "whsec_phase3")
 
     payload = json.dumps(
         {
@@ -301,7 +294,7 @@ async def test_payment_verify_and_webhook_integrity_aur001(
         assert res.json()["error"]["code"] == "PAYMENT_MISMATCH"
 
     # 2. Webhook underpayment must also be rejected without confirming the booking
-    monkeypatch.setattr(payments_service.get_settings(), "razorpay_webhook_secret", "whsec_aur001")
+    monkeypatch.setattr(get_settings(), "razorpay_webhook_secret", "whsec_aur001")
     bad_wh = json.dumps(
         {
             "event": "payment.captured",

@@ -207,7 +207,9 @@ async def list_hotel_bookings(config: RunnableConfig, **kwargs: Any) -> tuple[st
         )
 
         if args.scope == "recent":
-            stmt = stmt.order_by(Booking.confirmed_at.desc().nulls_last(), Booking.created_at.desc())
+            stmt = stmt.order_by(
+                Booking.confirmed_at.desc().nulls_last(), Booking.created_at.desc()
+            )
         elif args.scope == "today_arrivals":
             stmt = stmt.where(
                 Booking.check_in == today, Booking.status == BookingStatus.CONFIRMED
@@ -222,9 +224,7 @@ async def list_hotel_bookings(config: RunnableConfig, **kwargs: Any) -> tuple[st
             )
         elif args.scope == "unassigned":
             unassigned_ids = (
-                select(BookingRoom.booking_id)
-                .where(BookingRoom.room_id.is_(None))
-                .distinct()
+                select(BookingRoom.booking_id).where(BookingRoom.room_id.is_(None)).distinct()
             )
             stmt = stmt.where(
                 Booking.status == BookingStatus.CONFIRMED,
@@ -309,9 +309,7 @@ class ManagerBookingLookupArgs(BaseModel):
     )
 
 
-async def get_hotel_booking_guest_detail(
-    config: RunnableConfig, **kwargs: Any
-) -> tuple[str, Card]:
+async def get_hotel_booking_guest_detail(config: RunnableConfig, **kwargs: Any) -> tuple[str, Card]:
     """Retrieve full guest and room details for one booking at the manager's hotel."""
     args = ManagerBookingLookupArgs(**kwargs)
     ctx = get_ctx(config)
@@ -330,7 +328,9 @@ async def get_hotel_booking_guest_detail(
                     select(Booking)
                     .where(
                         Booking.hotel_id == hotel.id,
-                        Booking.status.not_in([BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED]),
+                        Booking.status.not_in(
+                            [BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED]
+                        ),
                         or_(
                             Booking.code.ilike(like),
                             Booking.guest_details["name"].astext.ilike(like),
@@ -465,7 +465,10 @@ async def list_hotel_rooms(config: RunnableConfig, **kwargs: Any) -> tuple[str, 
         r
         for r in all_rooms
         if (args.operational_status == "all" or r.status.value == args.operational_status)
-        and (args.housekeeping_status == "all" or r.housekeeping_status.value == args.housekeeping_status)
+        and (
+            args.housekeeping_status == "all"
+            or r.housekeeping_status.value == args.housekeeping_status
+        )
         and (args.floor is None or r.floor == args.floor)
     ]
 

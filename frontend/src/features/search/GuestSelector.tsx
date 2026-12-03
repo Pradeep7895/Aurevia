@@ -160,9 +160,7 @@ export function GuestEditor({
                       value={String(age)}
                       onValueChange={(val) =>
                         update(i, {
-                          children: room.children.map((a, j) =>
-                            j === k ? Number(val) : a,
-                          ),
+                          children: room.children.map((a, j) => (j === k ? Number(val) : a)),
                         })
                       }
                     >

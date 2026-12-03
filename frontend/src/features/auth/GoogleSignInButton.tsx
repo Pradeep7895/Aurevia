@@ -79,7 +79,7 @@ export function GoogleSignInButton({
         disabled={disabled || busy}
         className={cn(
           'inline-flex h-11 w-full items-center justify-center gap-3 rounded-lg border border-[#747775]/60 bg-white px-4 text-sm font-medium text-[#1f1f1f] shadow-xs transition-colors',
-          'hover:bg-[#f8fafc] focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:outline-none',
+          'focus-visible:ring-brand-gold hover:bg-[#f8fafc] focus-visible:ring-2 focus-visible:outline-none',
           'disabled:cursor-not-allowed disabled:opacity-60',
           className,
         )}

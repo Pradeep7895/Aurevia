@@ -67,7 +67,9 @@ beforeEach(() => {
   )
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [], unread: 0 }), { status: 200 })),
+    vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ items: [], unread: 0 }), { status: 200 })),
   )
 })
 

@@ -113,10 +113,7 @@ function RoomTypeDialog({
             />
           </Field>
           <Field label="Category" htmlFor="rt-cat">
-            <Select
-              value={f.category}
-              onValueChange={(val) => setF({ ...f, category: val })}
-            >
+            <Select value={f.category} onValueChange={(val) => setF({ ...f, category: val })}>
               <SelectTrigger id="rt-cat" className="h-10 w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -137,10 +134,7 @@ function RoomTypeDialog({
             />
           </Field>
           <Field label="Bed type" htmlFor="rt-bed">
-            <Select
-              value={f.bed_type}
-              onValueChange={(val) => setF({ ...f, bed_type: val })}
-            >
+            <Select value={f.bed_type} onValueChange={(val) => setF({ ...f, bed_type: val })}>
               <SelectTrigger id="rt-bed" className="h-10 w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -303,10 +297,7 @@ function PlanDialog({
             />
           </Field>
           <Field label="Meal plan" htmlFor="rp-meal">
-            <Select
-              value={f.meal_plan}
-              onValueChange={(val) => setF({ ...f, meal_plan: val })}
-            >
+            <Select value={f.meal_plan} onValueChange={(val) => setF({ ...f, meal_plan: val })}>
               <SelectTrigger id="rp-meal" className="h-10 w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -528,9 +519,7 @@ function RoomsTab() {
           <Field label="Room type" htmlFor="b-type" className="sm:col-span-2">
             <Select
               value={bulk.room_type_id || 'none'}
-              onValueChange={(val) =>
-                setBulk({ ...bulk, room_type_id: val === 'none' ? '' : val })
-              }
+              onValueChange={(val) => setBulk({ ...bulk, room_type_id: val === 'none' ? '' : val })}
             >
               <SelectTrigger id="b-type" className="h-10 w-full">
                 <SelectValue placeholder="Choose…" />
@@ -574,10 +563,7 @@ function RoomsTab() {
             </div>
           </Field>
           <Field label="View" htmlFor="b-view">
-            <Select
-              value={bulk.view}
-              onValueChange={(val) => setBulk({ ...bulk, view: val })}
-            >
+            <Select value={bulk.view} onValueChange={(val) => setBulk({ ...bulk, view: val })}>
               <SelectTrigger id="b-view" className="h-10 w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -710,7 +696,10 @@ function PricingTab() {
         </CardHeader>
         <CardContent className="grid gap-3">
           {list.map((b, i) => (
-            <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_70px_70px_80px_auto]">
+            <div
+              key={i}
+              className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_70px_70px_80px_auto]"
+            >
               <Field label="Label" htmlFor={`fb-l-${i}`} className="col-span-2 sm:col-span-1">
                 <Input
                   id={`fb-l-${i}`}

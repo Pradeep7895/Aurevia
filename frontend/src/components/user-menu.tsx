@@ -38,8 +38,12 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-8 gap-2 rounded-full px-1 sm:pr-2.5" aria-label="Account menu">
-          <Avatar className="size-7 ring-2 ring-brand-gold/75">
+        <Button
+          variant="ghost"
+          className="h-8 gap-2 rounded-full px-1 sm:pr-2.5"
+          aria-label="Account menu"
+        >
+          <Avatar className="ring-brand-gold/75 size-7 ring-2">
             {user.avatar_url ? <AvatarImage src={user.avatar_url} alt="" /> : null}
             <AvatarFallback className="bg-primary/15 text-primary text-[11px] font-bold">
               {initials(user.full_name)}

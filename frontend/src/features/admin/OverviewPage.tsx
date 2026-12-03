@@ -98,7 +98,7 @@ export function OverviewPage() {
               ) : null}
             </div>
           ) : null}
-          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-6">
+          <div className="mb-6 grid gap-4 min-[1800px]:grid-cols-6 sm:grid-cols-2 xl:grid-cols-3">
             <Stat
               label="Gross booking value"
               value={formatINR(data.totals.gmv)}

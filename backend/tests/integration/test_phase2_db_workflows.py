@@ -134,9 +134,7 @@ async def test_expire_holds_releases_room_for_next_guest(
     assert confirmed["status"] == "confirmed"
 
 
-async def test_booking_documents_and_tab_counts(
-    client: AsyncClient, session: AsyncSession
-) -> None:
+async def test_booking_documents_and_tab_counts(client: AsyncClient, session: AsyncSession) -> None:
     ctx = await make_hotel(session)
     guest = await make_user(session)
     await session.commit()
@@ -179,15 +177,11 @@ async def test_booking_documents_and_tab_counts(
 
 
 async def test_postgres_extensions_and_schema_constraints(session: AsyncSession) -> None:
-    exts = set(
-        (await session.scalars(text("SELECT extname FROM pg_extension"))).all()
-    )
+    exts = set((await session.scalars(text("SELECT extname FROM pg_extension"))).all())
     for required in ("postgis", "vector", "btree_gist", "pgcrypto"):
         assert required in exts
 
     constraint = await session.scalar(
-        text(
-            "SELECT conname FROM pg_constraint WHERE conname = 'no_overlapping_room_bookings'"
-        )
+        text("SELECT conname FROM pg_constraint WHERE conname = 'no_overlapping_room_bookings'")
     )
     assert constraint == "no_overlapping_room_bookings"

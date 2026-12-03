@@ -217,7 +217,7 @@ export function CheckoutPage() {
             <CardHeader>
               <CardTitle>Guest details</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2 items-start">
+            <CardContent className="grid items-start gap-4 sm:grid-cols-2">
               <Field label="Full name" htmlFor="name" error={errors.name?.message}>
                 <Input id="name" autoComplete="name" {...form.register('name')} />
               </Field>

@@ -388,12 +388,15 @@ async def test_coupon_concurrency_limits_and_hold_release_aur002(
             json=checkout_body(hotel_b, check_in, coupon_code="ONCEONLY"),
         )
     )
-    assert reclaimed["total"] < ok(
-        await client.post(
-            "/api/v1/pricing/quote",
-            json=checkout_body(hotel_b, check_in),
-        )
-    )["total"]
+    assert (
+        reclaimed["total"]
+        < ok(
+            await client.post(
+                "/api/v1/pricing/quote",
+                json=checkout_body(hotel_b, check_in),
+            )
+        )["total"]
+    )
 
     # Confirming reclaimed booking does NOT double-increment used_count
     confirmed = await pay(client, h2, reclaimed["razorpay"]["order_id"])

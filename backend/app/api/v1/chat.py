@@ -65,9 +65,7 @@ async def create_thread(
 ) -> dict[str, str]:
     await _graph_mode(request, user)
     key = f"chat_thread:{user.id if user else client_ip(request)}"
-    await ratelimit.enforce(
-        redis, key, 20, 300, "Too many chat sessions created. Wait a moment."
-    )
+    await ratelimit.enforce(redis, key, 20, 300, "Too many chat sessions created. Wait a moment.")
     thread = ChatThread(user_id=user.id if user else None)
     session.add(thread)
     await session.commit()

@@ -38,7 +38,16 @@ function makeAuthPayload(role: 'guest' | 'hotel' | 'admin' = 'guest', linked = f
       preferences: {},
       loyalty_points: 0,
       created_at: '2026-01-01T00:00:00Z',
-      hotel: role === 'hotel' ? { id: 'h-1', name: 'Aurevia Inn', slug: 'aurevia-inn', status: 'approved', rejection_reason: null } : null,
+      hotel:
+        role === 'hotel'
+          ? {
+              id: 'h-1',
+              name: 'Aurevia Inn',
+              slug: 'aurevia-inn',
+              status: 'approved',
+              rejection_reason: null,
+            }
+          : null,
     },
   }
 }
@@ -100,9 +109,7 @@ describe('Google OAuth frontend UI and callback flow', () => {
   })
 
   it('completes callback and redirects according to backend role', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
-      jsonResponse(makeAuthPayload('hotel')),
-    )
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => jsonResponse(makeAuthPayload('hotel')))
 
     render(
       <MemoryRouter initialEntries={['/auth/google/callback?code=c123&state=state-xyz-12345678']}>

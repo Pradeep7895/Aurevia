@@ -175,9 +175,7 @@ async def issue_tokens(
             user_agent=(user_agent or "")[:300],
         )
     )
-    return create_access_token(
-        user.id, user.role.value, auth_at=effective_auth_at, amr=amr
-    ), raw
+    return create_access_token(user.id, user.role.value, auth_at=effective_auth_at, amr=amr), raw
 
 
 async def revoke_all_refresh_tokens(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -187,8 +185,7 @@ async def revoke_all_refresh_tokens(session: AsyncSession, user_id: uuid.UUID) -
         update(RefreshToken)
         .where(
             RefreshToken.user_id == user_id,
-            (RefreshToken.revoked_at.is_(None))
-            | (RefreshToken.revoked_at > _hard_revoked_at(now)),
+            (RefreshToken.revoked_at.is_(None)) | (RefreshToken.revoked_at > _hard_revoked_at(now)),
         )
         .values(revoked_at=_hard_revoked_at(now))
     )

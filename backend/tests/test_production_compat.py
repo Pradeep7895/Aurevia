@@ -21,12 +21,13 @@ def test_asyncpg_url_and_args_normalizes_neon_and_supabase_dsns() -> None:
         "?sslmode=require&channel_binding=require&application_name=aurevia"
     )
     assert url == (
-        "postgresql+asyncpg://user:pass@ep-cool-host.neon.tech/neondb"
-        "?application_name=aurevia"
+        "postgresql+asyncpg://user:pass@ep-cool-host.neon.tech/neondb?application_name=aurevia"
     )
     assert args == {"ssl": "require"}
 
-    url2, args2 = asyncpg_url_and_args("postgres://u:p@db.supabase.co:5432/postgres?sslmode=verify-full")
+    url2, args2 = asyncpg_url_and_args(
+        "postgres://u:p@db.supabase.co:5432/postgres?sslmode=verify-full"
+    )
     assert url2 == "postgresql+asyncpg://u:p@db.supabase.co:5432/postgres"
     assert isinstance(args2["ssl"], ssl.SSLContext)
 
@@ -107,7 +108,5 @@ def test_cron_tick_endpoint_disabled_without_secret_and_blocks_bad_secret(
         "get_settings",
         lambda: Settings(app_env="test", cron_secret="super-secret-cron-token-1234567890"),
     )
-    res_bad = client.post(
-        "/api/v1/internal/cron/tick", headers={"X-Cron-Secret": "wrong-secret"}
-    )
+    res_bad = client.post("/api/v1/internal/cron/tick", headers={"X-Cron-Secret": "wrong-secret"})
     assert res_bad.status_code == 403

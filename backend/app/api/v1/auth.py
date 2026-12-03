@@ -410,9 +410,7 @@ async def google_callback(
     await session.commit()
     _delete_cookie(response, OAUTH_STATE_COOKIE)
     _set_refresh_cookie(response, raw)
-    return _google_auth_response(
-        access, me, next_path=saved_state.get("next"), linked=newly_linked
-    )
+    return _google_auth_response(access, me, next_path=saved_state.get("next"), linked=newly_linked)
 
 
 @router.post("/auth/google/link", response_model=GoogleAuthOut)

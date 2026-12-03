@@ -93,7 +93,7 @@ async def test_user_from_token_validation() -> None:
     active_user = SimpleNamespace(id=uid, role=Role.GUEST, status=UserStatus.ACTIVE)
     session = MagicMock()
     session.get = AsyncMock(return_value=active_user)
-    assert await _user_from_token(session, token) is active_user
+    assert await _user_from_token(session, token) is active_user  # type: ignore[comparison-overlap]
     assert await _user_from_token(session, None) is None
     assert await _user_from_token(session, "bad-token") is None
 
@@ -126,7 +126,7 @@ async def test_current_user_and_role_guards() -> None:
         await checker(guest)  # type: ignore[arg-type]
 
     hotel_user = SimpleNamespace(id=uuid.uuid4(), role=Role.HOTEL, status=UserStatus.ACTIVE)
-    assert await checker(hotel_user) is hotel_user  # type: ignore[arg-type]
+    assert await checker(hotel_user) is hotel_user  # type: ignore[arg-type,comparison-overlap]
 
 
 async def test_current_hotel_dependency() -> None:
@@ -138,7 +138,7 @@ async def test_current_hotel_dependency() -> None:
 
     hotel = SimpleNamespace(id=uuid.uuid4(), owner_user_id=user.id)
     session.scalar = AsyncMock(return_value=hotel)
-    assert await current_hotel(user, session) is hotel  # type: ignore[arg-type]
+    assert await current_hotel(user, session) is hotel  # type: ignore[arg-type,comparison-overlap]
 
 
 def test_client_ip_resolution(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -131,7 +131,7 @@ async def test_validate_coupon_success() -> None:
     session.scalar = AsyncMock(side_effect=[coupon, 0])
 
     resolved, amount = await validate_coupon(session, "save15", user_id, hotel_id, 500_000)
-    assert resolved is coupon
+    assert resolved is coupon  # type: ignore[comparison-overlap]
     # 15% of 500,000 is 75,000 (below max_discount 100,000)
     assert amount == 75_000
 

@@ -256,9 +256,7 @@ async def test_no_auto_promote_without_provisioning_and_db_uniqueness(
     await session.commit()
     assert prov.created is False
     assert prov.promoted is True
-    assert (
-        await session.scalar(select(func.count()).where(User.email == SUPER_EMAIL))
-    ) == 1
+    assert (await session.scalar(select(func.count()).where(User.email == SUPER_EMAIL))) == 1
 
     # DB partial unique index prevents any second row with is_super_admin=True
     extra = User(

@@ -31,10 +31,7 @@ export function BrandMonogram({
         strokeOpacity={tone === 'light' ? '0.55' : '0.45'}
         strokeWidth="1.25"
       />
-      <path
-        d="M16 6L7.5 25.5H10.7L16 12.6L21.3 25.5H24.5L16 6Z"
-        fill="#D8BC83"
-      />
+      <path d="M16 6L7.5 25.5H10.7L16 12.6L21.3 25.5H24.5L16 6Z" fill="#D8BC83" />
       <rect x="11.5" y="19.2" width="9" height="2.1" rx="0.6" fill="#BFA36B" />
     </svg>
   )
@@ -78,7 +75,7 @@ export function BrandLogo({
             {BRAND.name}
           </span>
           {product ? (
-            <span className="mt-0.5 text-[10px] font-semibold tracking-[0.18em] uppercase text-[#BFA36B]">
+            <span className="mt-0.5 text-[10px] font-semibold tracking-[0.18em] text-[#BFA36B] uppercase">
               {product}
             </span>
           ) : null}

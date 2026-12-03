@@ -134,7 +134,10 @@ async def test_payments_create_order_mark_captured_and_refund(
     assert exc.value.code == "INVALID_AMOUNT"
 
     created = await payments.create_order(
-        session, booking, 150_000, PaymentPurpose.BOOKING  # type: ignore[arg-type]
+        session,
+        booking,  # type: ignore[arg-type]
+        150_000,
+        PaymentPurpose.BOOKING,
     )
     assert created.razorpay_order_id.startswith("order_mock_")
     assert created.amount == 150_000
@@ -227,7 +230,11 @@ async def test_payments_create_order_mark_captured_and_refund(
         ]
     )
     refunds = await payments.refund(
-        session, booking, 120_000, "Guest cancelled", uuid.uuid4()  # type: ignore[arg-type]
+        session,
+        booking,  # type: ignore[arg-type]
+        120_000,
+        "Guest cancelled",
+        uuid.uuid4(),
     )
     assert len(refunds) == 2
     assert refunds[0].amount == 80_000
@@ -244,7 +251,7 @@ def test_pricing_totals_payable_and_cancellation() -> None:
     rooms = [
         pricing.room_line(
             [(date(2026, 12, 10), 200_000), (date(2026, 12, 11), 200_000)],
-            slabs,
+            slabs,  # type: ignore[arg-type]
         )
     ]
     assert rooms[0].subtotal == 400_000

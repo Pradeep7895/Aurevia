@@ -178,9 +178,7 @@ export function ManagerTodayCard({ data }: { data: ManagerTodayData }) {
               <span className="truncate font-medium">
                 {b.guest_name ?? 'Guest'} · {b.code}
               </span>
-              <span className="text-muted-foreground shrink-0">
-                {b.rooms_count} rm
-              </span>
+              <span className="text-muted-foreground shrink-0">{b.rooms_count} rm</span>
             </Link>
           ))}
         </div>
@@ -224,9 +222,7 @@ export function ManagerBookingsCard({
             <div className="truncate font-semibold">{b.guest_name ?? 'Guest'}</div>
             <div className="text-muted-foreground text-xs">
               {b.code} · {shortDate(b.check_in)} → {shortDate(b.check_out)}
-              {b.assigned_rooms.length
-                ? ` · Rm ${b.assigned_rooms.join(', ')}`
-                : ' · Unassigned'}
+              {b.assigned_rooms.length ? ` · Rm ${b.assigned_rooms.join(', ')}` : ' · Unassigned'}
             </div>
             {b.balance_due > 0 ? (
               <div className="text-xs font-medium text-amber-600 dark:text-amber-400">
@@ -289,7 +285,10 @@ export function ManagerBookingDetailCard({ data }: { data: ManagerBookingDetailD
           <strong>{formatINR(data.amount_paid)}</strong>
           {data.balance_due > 0 ? ` · Due ${formatINR(data.balance_due)}` : ''}
         </span>
-        <Link to={`/hotel/bookings/${data.code}`} className="text-primary font-semibold hover:underline">
+        <Link
+          to={`/hotel/bookings/${data.code}`}
+          className="text-primary font-semibold hover:underline"
+        >
           Open desk →
         </Link>
       </div>
@@ -341,7 +340,9 @@ export function ManagerRoomsCard({ data }: { data: ManagerRoomsData }) {
         <div className="text-muted-foreground text-xs">No rooms match this filter.</div>
       )}
       <div className="flex items-center justify-between border-t pt-2 text-xs">
-        <span className="text-muted-foreground">Showing {Math.min(15, data.rooms.length)} of {data.total_matching}</span>
+        <span className="text-muted-foreground">
+          Showing {Math.min(15, data.rooms.length)} of {data.total_matching}
+        </span>
         <Link to="/hotel/grid" className="text-primary font-semibold hover:underline">
           Open Room grid →
         </Link>
@@ -400,7 +401,8 @@ export function ManagerReviewsCard({ data }: { data: ManagerReviewsData }) {
     <div className="bg-card grid gap-2 rounded-xl border p-3 text-sm">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 font-semibold">
-          <Star className="fill-brand-gold text-brand-gold size-4" /> {data.rating_avg.toFixed(1)} / 5
+          <Star className="fill-brand-gold text-brand-gold size-4" /> {data.rating_avg.toFixed(1)} /
+          5
         </span>
         <span className="text-muted-foreground text-xs">{data.rating_count} verified reviews</span>
       </div>
