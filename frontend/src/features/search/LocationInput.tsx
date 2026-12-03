@@ -104,7 +104,7 @@ export function LocationInput({
         <ul
           id={listId}
           role="listbox"
-          className="bg-popover text-popover-foreground absolute top-full left-0 z-50 mt-2 max-h-80 w-full min-w-72 overflow-auto rounded-xl border border-border/80 p-1.5 shadow-xl backdrop-blur-md"
+          className="bg-popover text-popover-foreground border-border/80 absolute top-full left-0 z-50 mt-2 max-h-80 w-full min-w-72 overflow-auto rounded-xl border p-1.5 shadow-xl backdrop-blur-md"
         >
           {options.map((opt, i) => {
             const isNear = opt.type === 'near'

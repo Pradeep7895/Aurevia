@@ -202,7 +202,9 @@ export function ProfilePage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{user.has_password === false ? 'Password not set' : 'Change password'}</CardTitle>
+          <CardTitle>
+            {user.has_password === false ? 'Password not set' : 'Change password'}
+          </CardTitle>
           {user.has_password === false ? (
             <CardDescription>
               This account signs in via Google. Use Forgot password on the sign-in page anytime if

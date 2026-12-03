@@ -12,26 +12,26 @@
 :root {
   --radius: 0.75rem;
 
-  --background: #FAF7F0;
-  --foreground: #09201D;
-  --card: #FFFFFF;
-  --card-foreground: #09201D;
-  --popover: #FFFFFF;
-  --popover-foreground: #09201D;
-  --primary: #173E37;
-  --primary-foreground: #F0E8D7;
-  --secondary: #F0E8D7;
-  --secondary-foreground: #09201D;
-  --muted: #F2EDE1;
-  --muted-foreground: #4C635D;
-  --accent: #D8BC83;
-  --accent-foreground: #09201D;
-  --brand-gold: #D8BC83;
-  --brand-gold-muted: #BFA36B;
+  --background: #faf7f0;
+  --foreground: #09201d;
+  --card: #ffffff;
+  --card-foreground: #09201d;
+  --popover: #ffffff;
+  --popover-foreground: #09201d;
+  --primary: #173e37;
+  --primary-foreground: #f0e8d7;
+  --secondary: #f0e8d7;
+  --secondary-foreground: #09201d;
+  --muted: #f2ede1;
+  --muted-foreground: #4c635d;
+  --accent: #d8bc83;
+  --accent-foreground: #09201d;
+  --brand-gold: #d8bc83;
+  --brand-gold-muted: #bfa36b;
   --destructive: oklch(0.58 0.2 27);
-  --border: #E2DAC8;
-  --input: #DDD4C0;
-  --ring: #BFA36B;
+  --border: #e2dac8;
+  --input: #ddd4c0;
+  --ring: #bfa36b;
 
   --success: oklch(0.6 0.15 150);
   --warning: oklch(0.75 0.15 75);
@@ -39,26 +39,26 @@
 }
 
 .dark {
-  --background: #09201D;
-  --foreground: #F0E8D7;
-  --card: #12312C;
-  --card-foreground: #F0E8D7;
-  --popover: #173E37;
-  --popover-foreground: #F0E8D7;
-  --primary: #2A9D8F;
-  --primary-foreground: #09201D;
-  --secondary: #173E37;
-  --secondary-foreground: #F0E8D7;
-  --muted: #173E37;
-  --muted-foreground: #A6B8AF;
-  --accent: #D8BC83;
-  --accent-foreground: #09201D;
-  --brand-gold: #D8BC83;
-  --brand-gold-muted: #BFA36B;
+  --background: #09201d;
+  --foreground: #f0e8d7;
+  --card: #12312c;
+  --card-foreground: #f0e8d7;
+  --popover: #173e37;
+  --popover-foreground: #f0e8d7;
+  --primary: #2a9d8f;
+  --primary-foreground: #09201d;
+  --secondary: #173e37;
+  --secondary-foreground: #f0e8d7;
+  --muted: #173e37;
+  --muted-foreground: #a6b8af;
+  --accent: #d8bc83;
+  --accent-foreground: #09201d;
+  --brand-gold: #d8bc83;
+  --brand-gold-muted: #bfa36b;
   --destructive: oklch(0.65 0.2 25);
-  --border: #244F47;
-  --input: #2A5A51;
-  --ring: #D8BC83;
+  --border: #244f47;
+  --input: #2a5a51;
+  --ring: #d8bc83;
 
   --success: oklch(0.7 0.15 150);
   --warning: oklch(0.8 0.14 75);

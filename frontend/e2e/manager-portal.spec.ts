@@ -1,10 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  ACCOUNTS,
-  assertNoHorizontalOverflow,
-  attachErrorCollector,
-  signIn,
-} from './helpers'
+import { ACCOUNTS, assertNoHorizontalOverflow, attachErrorCollector, signIn } from './helpers'
 
 test.describe('Phase 5 - Hotel Manager Portal E2E', () => {
   test('manager login, role-aware logo stays in /hotel across refresh, and /admin blocked', async ({

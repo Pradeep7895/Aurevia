@@ -40,9 +40,9 @@ export function RatingPill({
   }
   if (stacked) {
     return (
-      <div className="flex flex-col items-end text-right shrink-0">
+      <div className="flex shrink-0 flex-col items-end text-right">
         <div className="inline-flex items-center gap-1.5">
-          <span className="font-semibold text-xs leading-none">{ratingWord(rating)}</span>
+          <span className="text-xs leading-none font-semibold">{ratingWord(rating)}</span>
           <span
             className={cn(
               'bg-primary text-primary-foreground rounded-md font-bold tabular-nums',
@@ -52,14 +52,14 @@ export function RatingPill({
             {rating.toFixed(1)}
           </span>
         </div>
-        <span className="text-muted-foreground text-[11px] mt-0.5 whitespace-nowrap">
+        <span className="text-muted-foreground mt-0.5 text-[11px] whitespace-nowrap">
           {count} review{count === 1 ? '' : 's'}
         </span>
       </div>
     )
   }
   return (
-    <span className="inline-flex items-center gap-2 shrink-0">
+    <span className="inline-flex shrink-0 items-center gap-2">
       <span
         className={cn(
           'bg-primary text-primary-foreground rounded-md font-bold tabular-nums',

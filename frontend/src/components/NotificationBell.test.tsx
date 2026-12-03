@@ -76,7 +76,11 @@ describe('NotificationBell role filtering and user-switch reset', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    useAuthStore.setState({ status: 'authenticated', user: makeUser('hotel', 'mgr-1'), accessToken: 't' })
+    useAuthStore.setState({
+      status: 'authenticated',
+      user: makeUser('hotel', 'mgr-1'),
+      accessToken: 't',
+    })
 
     render(
       <QueryClientProvider client={qc}>

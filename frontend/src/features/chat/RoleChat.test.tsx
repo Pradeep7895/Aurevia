@@ -106,7 +106,9 @@ describe('Role-based ChatView & ChatWidget', () => {
     )
 
     expect(screen.getByText(/how's the front desk today\?/i)).toBeInTheDocument()
-    const chip = screen.getByRole('button', { name: /Which rooms are dirty or under maintenance\?/i })
+    const chip = screen.getByRole('button', {
+      name: /Which rooms are dirty or under maintenance\?/i,
+    })
     expect(chip).toBeInTheDocument()
     expect(screen.getByText(/Show recent bookings and guest details/i)).toBeInTheDocument()
     expect(screen.getByText(/Who is currently checked in\?/i)).toBeInTheDocument()
@@ -168,7 +170,9 @@ describe('Role-based ChatView & ChatWidget', () => {
     const adminLauncher = screen.getByRole('button', { name: /Open Aurevia Intelligence/i })
     expect(adminLauncher).toBeInTheDocument()
     fireEvent.click(adminLauncher)
-    expect(screen.getByRole('region', { name: 'Super Admin platform assistant' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Super Admin platform assistant' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open full screen' })).toHaveAttribute(
       'href',
       '/admin/assistant',
@@ -221,9 +225,7 @@ describe('Role-based ChatView & ChatWidget', () => {
     expect(
       screen.getByText('Show pending hotels, cancel requests & reported reviews'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Check recent security & Super Admin audit logs'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Check recent security & Super Admin audit logs')).toBeInTheDocument()
     expect(screen.getByText('Show failed payments and recent refunds')).toBeInTheDocument()
     expect(
       screen.getByPlaceholderText('Ask about GMV, pending hotels, payments, users or audit logs…'),

@@ -163,7 +163,12 @@ describe('SearchBar, GuestSelector, HotelCard, and SignInPage', () => {
               preferences: {},
               loyalty_points: 0,
               created_at: '2026-01-01T00:00:00Z',
-              hotel: { id: 'h-1', name: 'The Imperial Court', slug: 'imperial-court', status: 'approved' },
+              hotel: {
+                id: 'h-1',
+                name: 'The Imperial Court',
+                slug: 'imperial-court',
+                status: 'approved',
+              },
             },
           }),
           { status: 200 },
@@ -218,7 +223,9 @@ describe('SearchBar, GuestSelector, HotelCard, and SignInPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'unverified@example.com' } })
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'unverified@example.com' },
+    })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'SecretPass1!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 

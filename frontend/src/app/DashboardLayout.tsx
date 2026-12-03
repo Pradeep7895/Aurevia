@@ -80,10 +80,10 @@ export function DashboardLayout({
           <div
             className={cn(
               'pointer-events-auto flex w-full items-center justify-between gap-2',
-              'rounded-full border bg-card/90 backdrop-blur-md transition-[height,padding,background-color,border-color,box-shadow] duration-300 ease-out',
+              'bg-card/90 rounded-full border backdrop-blur-md transition-[height,padding,background-color,border-color,box-shadow] duration-300 ease-out',
               scrolled
-                ? 'h-11 border-border/85 bg-card/95 px-3 shadow-[0_10px_30px_rgba(0,0,0,0.16)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] sm:px-4'
-                : 'h-12 border-border/75 px-3.5 shadow-[0_8px_28px_rgba(0,0,0,0.10)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)] sm:px-5',
+                ? 'border-border/85 bg-card/95 h-11 px-3 shadow-[0_10px_30px_rgba(0,0,0,0.16)] sm:px-4 dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)]'
+                : 'border-border/75 h-12 px-3.5 shadow-[0_8px_28px_rgba(0,0,0,0.10)] sm:px-5 dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]',
             )}
           >
             <div className="flex items-center gap-2.5 lg:hidden">
@@ -108,7 +108,7 @@ export function DashboardLayout({
             <div className="hidden items-center gap-2 text-sm lg:flex">
               <span className="text-muted-foreground font-medium">{BRAND.name}</span>
               <span className="text-muted-foreground/50">›</span>
-              <span className="font-semibold text-foreground">{title}</span>
+              <span className="text-foreground font-semibold">{title}</span>
             </div>
             <div className="flex items-center gap-1 sm:gap-1.5">
               <ThemeToggle />

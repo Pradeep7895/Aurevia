@@ -1,10 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  ACCOUNTS,
-  assertNoHorizontalOverflow,
-  attachErrorCollector,
-  signIn,
-} from './helpers'
+import { ACCOUNTS, assertNoHorizontalOverflow, attachErrorCollector, signIn } from './helpers'
 
 test.describe('Phase 6 - Super Admin Portal E2E', () => {
   test('admin login, role-aware logo stays in /admin across refresh, and /hotel blocked', async ({
@@ -62,11 +57,15 @@ test.describe('Phase 6 - Super Admin Portal E2E', () => {
 
     // Payments
     await page.goto('/admin/payments')
-    await expect(page.getByRole('heading', { name: 'Payments & refunds', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Payments & refunds', exact: true }),
+    ).toBeVisible()
 
     // Moderation
     await page.goto('/admin/moderation')
-    await expect(page.getByRole('heading', { name: 'Review moderation', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Review moderation', exact: true }),
+    ).toBeVisible()
 
     // Coupons
     await page.goto('/admin/coupons')

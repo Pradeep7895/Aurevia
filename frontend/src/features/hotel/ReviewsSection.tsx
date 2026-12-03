@@ -216,7 +216,11 @@ export function ReviewsSection({ hotel }: { hotel: HotelDetail }) {
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Select value={sort} onValueChange={(val) => setSort(val)}>
-                <SelectTrigger size="sm" className="h-8 min-w-[135px] text-xs font-medium" aria-label="Sort reviews">
+                <SelectTrigger
+                  size="sm"
+                  className="h-8 min-w-[135px] text-xs font-medium"
+                  aria-label="Sort reviews"
+                >
                   <SelectValue placeholder="Sort reviews" />
                 </SelectTrigger>
                 <SelectContent position="popper" align="start">
@@ -233,7 +237,11 @@ export function ReviewsSection({ hotel }: { hotel: HotelDetail }) {
                   setPage(1)
                 }}
               >
-                <SelectTrigger size="sm" className="h-8 min-w-[135px] text-xs font-medium" aria-label="Traveller type">
+                <SelectTrigger
+                  size="sm"
+                  className="h-8 min-w-[135px] text-xs font-medium"
+                  aria-label="Traveller type"
+                >
                   <SelectValue placeholder="All travellers" />
                 </SelectTrigger>
                 <SelectContent position="popper" align="start">

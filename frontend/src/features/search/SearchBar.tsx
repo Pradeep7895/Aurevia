@@ -68,7 +68,11 @@ export function SearchBar({
         onChange={setDates}
         className="border-b lg:border-r lg:border-b-0"
       />
-      <GuestSelector rooms={rooms} onChange={setRooms} className="border-b sm:border-b-0 sm:border-r" />
+      <GuestSelector
+        rooms={rooms}
+        onChange={setRooms}
+        className="border-b sm:border-r sm:border-b-0"
+      />
       <div className="flex items-center p-2">
         <Button
           type="submit"

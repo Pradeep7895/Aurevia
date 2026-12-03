@@ -1,10 +1,4 @@
-import {
-  Building2,
-  CreditCard,
-  IndianRupee,
-  ShieldAlert,
-  Users,
-} from 'lucide-react'
+import { Building2, CreditCard, IndianRupee, ShieldAlert, Users } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { StatusBadge } from '@/components/states'

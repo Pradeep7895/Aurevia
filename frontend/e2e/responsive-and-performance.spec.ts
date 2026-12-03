@@ -1,10 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  ACCOUNTS,
-  assertNoHorizontalOverflow,
-  attachErrorCollector,
-  signIn,
-} from './helpers'
+import { ACCOUNTS, assertNoHorizontalOverflow, attachErrorCollector, signIn } from './helpers'
 
 const VIEWPORTS = [
   { name: 'mobile-375', width: 375, height: 812 },
@@ -21,7 +16,9 @@ test.describe('Phase 7 - Responsive UI & Browser Zoom E2E', () => {
       const errors = await attachErrorCollector(page)
 
       await page.goto('/')
-      await expect(page.getByRole('heading', { name: 'Stays near you, booked in minutes.' })).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: 'Stays near you, booked in minutes.' }),
+      ).toBeVisible()
       await assertNoHorizontalOverflow(page)
 
       // Verify floating capsule navbar proportions and bounding box inside viewport
@@ -37,7 +34,12 @@ test.describe('Phase 7 - Responsive UI & Browser Zoom E2E', () => {
 
       // Verify wide containers expand cleanly past legacy 1280px cap at zoomed-out viewports
       if (vp.width >= 2560) {
-        const heroWidth = await page.locator('section').first().locator('div.max-w-\\[2200px\\]').first().evaluate((el) => el.getBoundingClientRect().width)
+        const heroWidth = await page
+          .locator('section')
+          .first()
+          .locator('div.max-w-\\[2200px\\]')
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().width)
         expect(heroWidth).toBeGreaterThan(1500)
       }
 
