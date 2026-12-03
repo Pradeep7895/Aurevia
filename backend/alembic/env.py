@@ -45,9 +45,7 @@ def _configure(**kwargs: Any) -> None:
 
 def run_migrations_offline() -> None:
     url, _ = asyncpg_url_and_args(get_settings().database_url)
-    _configure(
-        url=url, literal_binds=True, dialect_opts={"paramstyle": "named"}
-    )
+    _configure(url=url, literal_binds=True, dialect_opts={"paramstyle": "named"})
     with context.begin_transaction():
         context.run_migrations()
 

@@ -235,9 +235,7 @@ async def test_refresh_single_grace_password_change_suspension_and_ip_throttles_
     )
     assert pw_res.status_code == 200
     assert (
-        await client.post(
-            "/api/v1/auth/refresh", headers={"Cookie": f"hms_refresh={old_cookie_b}"}
-        )
+        await client.post("/api/v1/auth/refresh", headers={"Cookie": f"hms_refresh={old_cookie_b}"})
     ).status_code == 401
 
     # 3. Admin suspension revokes refresh tokens so re-enabling doesn't revive old tokens

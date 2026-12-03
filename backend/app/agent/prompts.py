@@ -63,9 +63,7 @@ def system_prompt(ctx: AgentContext, memories: dict[str, str]) -> str:
         if ctx.lat is not None
         else "The user's location is unknown; ask for a city or area when needed."
     )
-    pref_lines = "; ".join(
-        f"{_safe_text(k, 60)}={_safe_text(v, 200)}" for k, v in memories.items()
-    )
+    pref_lines = "; ".join(f"{_safe_text(k, 60)}={_safe_text(v, 200)}" for k, v in memories.items())
     prefs = (
         f"<saved_preferences>{pref_lines}</saved_preferences>"
         if memories

@@ -192,7 +192,7 @@ async def get_hotel_details(config: RunnableConfig, **kwargs: Any) -> tuple[str,
         f"Address: {_clean_untrusted(hotel.address_line, 160)}. Check-in {hotel.check_in_time:%H:%M}, "
         f"check-out {hotel.check_out_time:%H:%M}. Rating {hotel.rating_avg} from "
         f"{hotel.rating_count} reviews. Amenities: {_clean_untrusted(amen, 300)}. "
-        f"Policies: <untrusted_data source=\"hotel_policies\">{_clean_untrusted(policies, 300)}</untrusted_data>. "
+        f'Policies: <untrusted_data source="hotel_policies">{_clean_untrusted(policies, 300)}</untrusted_data>. '
         f"Couple-friendly: {hotel.couple_friendly}. Pay at hotel: {hotel.pay_at_hotel_enabled}.\n"
         f'<untrusted_data source="hotel_description">{_clean_untrusted(hotel.description, 500)}</untrusted_data>'
     )
@@ -425,7 +425,9 @@ async def create_booking_draft(config: RunnableConfig, **kwargs: Any) -> tuple[s
                 },
             }
         else:
-            res = await booking_service.checkout(session, user, checkout, source=BookingSource.CHATBOT)
+            res = await booking_service.checkout(
+                session, user, checkout, source=BookingSource.CHATBOT
+            )
             booking = await session.scalar(select(Booking).where(Booking.code == res.booking_code))
             assert booking is not None
             detail = await booking_view.detail(session, booking)
@@ -599,9 +601,7 @@ async def save_preference(config: RunnableConfig, **kwargs: Any) -> tuple[str, C
         return "Preference could not be saved.", None
     async with ctx.sessionmaker() as session:
         row = await session.scalar(
-            select(UserMemory).where(
-                UserMemory.user_id == ctx.user_id, UserMemory.key == clean_key
-            )
+            select(UserMemory).where(UserMemory.user_id == ctx.user_id, UserMemory.key == clean_key)
         )
         if row:
             row.value = clean_val

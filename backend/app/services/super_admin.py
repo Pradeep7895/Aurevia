@@ -142,9 +142,7 @@ async def provision_super_admin(
 
     await session.flush()
 
-    target = await session.scalar(
-        select(User).where(User.email == target_email).with_for_update()
-    )
+    target = await session.scalar(select(User).where(User.email == target_email).with_for_update())
     if target is None:
         if target_sub:
             sub_owner = await session.scalar(select(User).where(User.google_sub == target_sub))
@@ -340,9 +338,7 @@ async def notify_suspicious_super_admin_attempt(
     try:
         async with sessionmaker() as alert_session:
             super_admin = await alert_session.scalar(
-                select(User).where(
-                    User.is_super_admin.is_(True), User.status == UserStatus.ACTIVE
-                )
+                select(User).where(User.is_super_admin.is_(True), User.status == UserStatus.ACTIVE)
             )
             if super_admin is None:
                 return
