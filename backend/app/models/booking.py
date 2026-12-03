@@ -58,6 +58,8 @@ class Booking(UUIDPk, Timestamps, Base):
     extra_charges: Mapped[int] = mapped_column(Integer, default=0)
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     coupon_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("coupons.id"))
+    # loyalty points taken from the guest for this booking (0 once given back)
+    points_redeemed: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     price_breakdown: Mapped[dict[str, Any]] = mapped_column(default=dict)
     cancellation_policy: Mapped[dict[str, Any]] = mapped_column(default=dict)  # snapshot
     special_requests: Mapped[str | None] = mapped_column(Text)

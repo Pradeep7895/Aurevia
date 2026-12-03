@@ -30,6 +30,7 @@ from app.services.tasks import enqueue
 
 router = APIRouter(tags=["reviews"])
 
+REVIEW_POINTS = 50  # small thank-you for reviewing (held reviews earn it once restored)
 HELD_REASON = "Held for a check: this stay was paid only at the hotel, with no online payment."
 
 
@@ -185,7 +186,7 @@ async def create_review(data: ReviewIn, user: GuestUser, session: SessionDep) ->
             data.title,
             {"review_id": str(review.id)},
         )
-        user.loyalty_points += 50  # small thank-you for reviewing
+        user.loyalty_points += REVIEW_POINTS
     await session.commit()
     await enqueue("refresh_review_summaries", str(hotel.id))
     await session.refresh(review, ["photos", "reply"])

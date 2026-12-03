@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 
+from app.api.v1.reviews import HELD_REASON, REVIEW_POINTS
 from app.core.deps import AdminUser, RecentSuperAdmin, SessionDep, client_ip
 from app.core.errors import AppError, NotFoundError
 from app.models import (
@@ -45,6 +46,7 @@ from app.services.audit import audit, audit_isolated
 from app.services.geo import point
 from app.services.notifications import notify
 from app.services.ratings import recompute_hotel_rating
+from app.services.tasks import enqueue
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 PAID = [
@@ -617,12 +619,18 @@ async def moderate_review(
     ).all()
     for r in reports:
         r.status = RequestStatus.APPROVED if data.action == "hide" else RequestStatus.REJECTED
+    if data.action == "restore" and any(r.reason == HELD_REASON for r in reports):
+        author = await session.get(User, review.user_id)
+        if author:
+            author.loyalty_points += REVIEW_POINTS  # held at submission, earned now
     hotel = await session.get(Hotel, review.hotel_id)
     if hotel:
         await session.flush()
         await recompute_hotel_rating(session, hotel)
     audit(session, admin.id, f"review.{data.action}", "review", review.id)
     await session.commit()
+    if data.action != "dismiss":
+        await enqueue("refresh_review_summaries", str(review.hotel_id))
     return {"status": review.status.value}
 
 

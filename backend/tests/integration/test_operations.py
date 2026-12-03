@@ -336,3 +336,5 @@ async def test_review_of_stay_paid_only_at_hotel_is_held(
     )
     public = ok(await client.get(f"/api/v1/hotels/{ctx['hotel'].id}/reviews"))
     assert public["total"] == 1
+    await session.refresh(guest)
+    assert guest.loyalty_points == 50  # the review thank-you is earned once it's restored

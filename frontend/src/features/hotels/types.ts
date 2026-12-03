@@ -193,6 +193,8 @@ export interface Quote {
   subtotal: number
   discount: number
   coupon_code: string | null
+  points_used?: number
+  points_discount?: number
   tax: number
   total: number
   payable_now: number

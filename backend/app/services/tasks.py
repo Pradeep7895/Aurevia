@@ -38,6 +38,10 @@ async def _run_inline(job: str, args: tuple[Any, ...], defer_seconds: int | None
         from app.workers import jobs
 
         fn = getattr(jobs, job, None)
+        if fn is None and job == "refresh_review_summaries":  # lives with the agent, not in jobs
+            from app.agent.summaries import refresh_review_summaries
+
+            fn = refresh_review_summaries
         if fn is None:
             return
         await fn({"sessionmaker": _sessionmaker}, *args)

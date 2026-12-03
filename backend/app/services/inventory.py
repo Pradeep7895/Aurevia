@@ -190,21 +190,27 @@ async def free_rooms(
     check_in: date,
     check_out: date,
     room_type_ids: list[uuid.UUID] | None = None,
-    exclude_hold_booking: uuid.UUID | None = None,
+    exclude_booking: uuid.UUID | None = None,
 ) -> dict[uuid.UUID, list[FreeRoom]]:
     """room_type_id -> free rooms (ordered by floor, number)."""
     if not hotel_ids:
         return {}
     conditions = _busy_conditions(check_in, check_out)
-    if exclude_hold_booking is not None:
-        # when re-checking our own booking, our own holds don't count as busy
+    if exclude_booking is not None:
+        # when re-checking (or moving) our own booking, its own rooms and holds don't count
         stay = Range(check_in, check_out)
+        conditions[0] = ~exists().where(
+            BookingRoom.room_id == Room.id,
+            BookingRoom.is_active.is_(True),
+            BookingRoom.stay_range.op("&&")(stay),
+            BookingRoom.booking_id != exclude_booking,
+        )
         conditions[1] = ~exists().where(
             RoomHold.room_id == Room.id,
             RoomHold.released.is_(False),
             RoomHold.expires_at > datetime.now(UTC),
             RoomHold.stay_range.op("&&")(stay),
-            RoomHold.booking_id != exclude_hold_booking,
+            RoomHold.booking_id != exclude_booking,
         )
     stmt = select(Room.id, Room.room_type_id, Room.floor, Room.room_number).where(
         Room.hotel_id.in_(hotel_ids), Room.status == RoomStatus.ACTIVE, and_(*conditions)

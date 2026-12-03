@@ -91,6 +91,15 @@ async def send_booking_email(ctx: dict[str, Any], booking_id: str, kind: str) ->
                 if booking.amount_refunded
                 else "No refund applies under the cancellation policy.",
             ]
+        elif kind == "changed":
+            subject = f"New dates confirmed · {hotel.name} · {booking.code}"
+            due = booking.total + booking.extra_charges - booking.amount_paid  # as booking_view
+            lines = [
+                f"Hi {name}, your stay has moved to {dates} · {booking.nights} night(s).",
+                f"New total {_money(booking.total)}"
+                + (f" · {_money(due)} due at the hotel" if due > 0 else ""),
+                "Any refund for a cheaper stay reaches you in 5-7 working days.",
+            ]
         elif kind == "failed":
             subject = f"We couldn't complete booking {booking.code}"
             lines = [

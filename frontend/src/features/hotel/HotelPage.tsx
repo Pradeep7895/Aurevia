@@ -553,10 +553,18 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
           <span className="tabular-nums">{formatINR(a.total)}</span>
         </div>
       ))}
-      {quote.discount ? (
+      {quote.discount - (quote.points_discount ?? 0) ? (
         <div className="text-success flex justify-between">
           <span>Coupon {quote.coupon_code}</span>
-          <span className="tabular-nums">−{formatINR(quote.discount)}</span>
+          <span className="tabular-nums">
+            −{formatINR(quote.discount - (quote.points_discount ?? 0))}
+          </span>
+        </div>
+      ) : null}
+      {quote.points_discount ? (
+        <div className="text-success flex justify-between">
+          <span>{quote.points_used} loyalty points</span>
+          <span className="tabular-nums">−{formatINR(quote.points_discount)}</span>
         </div>
       ) : null}
       <div className="flex justify-between">

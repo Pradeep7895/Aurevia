@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, NotFoundError
-from app.models import Addon, Coupon, Hotel, RatePlan
+from app.models import Addon, Coupon, Hotel, RatePlan, User
 from app.models.enums import HotelStatus, PaymentOption
 from app.schemas.booking import QuoteRequest, RoomSelection
 from app.services import pricing
@@ -46,6 +46,7 @@ class Quote:
     coupon: Coupon | None
     cancellation: dict[str, Any]
     nights: int
+    points_used: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         t = self.totals
@@ -78,6 +79,8 @@ class Quote:
             "subtotal": t.subtotal,
             "discount": t.discount,
             "coupon_code": self.coupon.code if self.coupon else None,
+            "points_used": self.points_used,
+            "points_discount": self.points_used * pricing.POINT_VALUE,
             "tax": t.tax,
             "total": t.total,
             "payable_now": self.payable_now,
@@ -111,9 +114,12 @@ async def build_quote(
     user_id: uuid.UUID | None,
     *,
     check_availability: bool = True,
-    exclude_hold_booking: uuid.UUID | None = None,
+    exclude_booking: uuid.UUID | None = None,
     lock_coupon: bool = False,
+    fixed_discount: int | None = None,
 ) -> Quote:
+    """`lock_coupon` (checkout) also locks the guest's points balance; `fixed_discount` carries an
+    existing booking's discount over instead of re-applying its coupon and points."""
     hotel = await get_bookable_hotel(session, req.hotel_id)
     ctx = await load_pricing(session, hotel, req.check_in, req.check_out)
     nights = (req.check_out - req.check_in).days
@@ -124,7 +130,7 @@ async def build_quote(
             [hotel.id],
             req.check_in,
             req.check_out,
-            exclude_hold_booking=exclude_hold_booking,
+            exclude_booking=exclude_booking,
         )
         if check_availability
         else {}
@@ -240,10 +246,21 @@ async def build_quote(
     pre_discount = sum(r.line.subtotal for r in priced) + addons_total
     coupon: Coupon | None = None
     discount = 0
-    if req.coupon_code:
-        coupon, discount = await validate_coupon(
-            session, req.coupon_code, user_id, hotel.id, pre_discount, for_update=lock_coupon
-        )
+    points_used = 0
+    if fixed_discount is not None:
+        discount = min(fixed_discount, pre_discount)
+    else:
+        if req.coupon_code:
+            coupon, discount = await validate_coupon(
+                session, req.coupon_code, user_id, hotel.id, pre_discount, for_update=lock_coupon
+            )
+        if req.use_points and user_id is not None:
+            stmt = select(User.loyalty_points).where(User.id == user_id)
+            balance = int(
+                await session.scalar(stmt.with_for_update() if lock_coupon else stmt) or 0
+            )
+            points_used = max(0, min(balance, (pre_discount - discount) // pricing.POINT_VALUE))
+            discount += points_used * pricing.POINT_VALUE
     totals = pricing.totals([r.line for r in priced], addons_total, ctx.addon_gst_pct, discount)
 
     option = req.payment_option
@@ -280,6 +297,7 @@ async def build_quote(
         coupon=coupon,
         cancellation=cancellation,
         nights=nights,
+        points_used=points_used,
     )
 
 
