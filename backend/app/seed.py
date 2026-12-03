@@ -300,6 +300,7 @@ async def reset(session: AsyncSession) -> None:
 
 
 async def seed(session: AsyncSession) -> None:
+    _refuse_outside_dev()
     if await session.scalar(select(User).where(User.email == "guest@example.com")):
         print("Seed data already present (use --reset to re-seed).")
         return
@@ -689,10 +690,18 @@ async def _recompute_all_scores(session: AsyncSession) -> None:
         )
 
 
+def _refuse_outside_dev() -> None:
+    # Demo accounts use published passwords and --reset truncates every table.
+    env = get_settings().app_env
+    if env in ("production", "staging"):
+        raise SystemExit(f"Refusing to seed or reset an {env} database (APP_ENV={env}).")
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--reset", action="store_true", help="truncate all tables first")
     args = parser.parse_args()
+    _refuse_outside_dev()
     engine = create_engine(get_settings().database_url)
     sessionmaker = create_sessionmaker(engine)
     async with sessionmaker() as session:
