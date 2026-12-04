@@ -24,6 +24,7 @@ from app.models import (
 )
 from app.models.enums import BookingStatus, Role
 from app.services import platform_settings
+from app.services.risk import guest_risk
 
 
 async def get_booking_for(session: AsyncSession, code: str, user: User) -> Booking:
@@ -58,8 +59,12 @@ async def _hotel_cards(
     return out
 
 
-async def summaries(session: AsyncSession, bookings: list[Booking]) -> list[dict[str, Any]]:
+async def summaries(
+    session: AsyncSession, bookings: list[Booking], *, with_risk: bool = False
+) -> list[dict[str, Any]]:
+    """`with_risk` adds the guest's risk flag: for hotel and admin views only, never guests."""
     cards = await _hotel_cards(session, {b.hotel_id for b in bookings})
+    risks = await guest_risk(session, {b.guest_user_id for b in bookings}) if with_risk else {}
     reviewed = set(
         (
             await session.scalars(
@@ -99,14 +104,17 @@ async def summaries(session: AsyncSession, bookings: list[Booking]) -> list[dict
                 "can_review": can_review,
                 "reviewed": b.id in reviewed,
                 "guest_name": (b.guest_details or {}).get("name"),
+                **({"guest_risk": risks[b.guest_user_id]} if with_risk else {}),
             }
         )
     return out
 
 
-async def detail(session: AsyncSession, booking: Booking) -> dict[str, Any]:
+async def detail(
+    session: AsyncSession, booking: Booking, *, with_risk: bool = False
+) -> dict[str, Any]:
     await session.refresh(booking, ["rooms", "addons"])
-    summary = (await summaries(session, [booking]))[0]
+    summary = (await summaries(session, [booking], with_risk=with_risk))[0]
     hotel = await session.get(Hotel, booking.hotel_id)
     assert hotel is not None
     rt_ids = {r.room_type_id for r in booking.rooms}

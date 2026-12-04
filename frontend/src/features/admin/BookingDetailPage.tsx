@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { Field } from '@/components/form'
+import { RiskBadge } from '@/components/risk-badge'
 import { ErrorState, StatusBadge } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -49,6 +50,7 @@ export function AdminBookingDetailPage() {
         <div>
           <div className="flex items-center gap-2">
             <StatusBadge status={b.status} />
+            <RiskBadge risk={b.guest_risk} />
             <span className="text-muted-foreground font-mono text-sm">{b.code}</span>
             <span className="text-muted-foreground text-xs">via {b.source}</span>
           </div>

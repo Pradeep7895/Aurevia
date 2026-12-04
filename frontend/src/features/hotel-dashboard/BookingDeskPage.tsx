@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { Field } from '@/components/form'
+import { RiskBadge } from '@/components/risk-badge'
 import { ErrorState, StatusBadge } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -87,6 +88,7 @@ export function BookingDeskPage() {
         <div>
           <div className="flex items-center gap-2">
             <StatusBadge status={b.status} />
+            <RiskBadge risk={b.guest_risk} />
             <span className="text-muted-foreground font-mono text-sm">{b.code}</span>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{b.guest_details.name}</h1>

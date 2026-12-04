@@ -13,6 +13,7 @@ from app.api.v1 import (
     internal,
     me_extras,
     payments,
+    questions,
     reference,
     reviews,
 )
@@ -24,6 +25,7 @@ for module in (
     reference,
     hotels,
     reviews,
+    questions,
     bookings,
     payments,
     me_extras,

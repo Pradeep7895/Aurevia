@@ -60,7 +60,9 @@ async def reserve_coupon(session: AsyncSession, coupon: Coupon, booking: Booking
             coupon_id=coupon.id,
             user_id=booking.guest_user_id,
             booking_id=booking.id,
-            amount=booking.discount - booking.points_redeemed * POINT_VALUE,
+            amount=booking.discount
+            - booking.points_redeemed * POINT_VALUE
+            - int(((booking.price_breakdown or {}).get("deal") or {}).get("amount", 0)),
         )
     )
 

@@ -18,6 +18,15 @@ export interface BookingSummary {
   can_review: boolean
   reviewed: boolean
   guest_name: string | null
+  guest_risk?: GuestRisk
+}
+
+export interface GuestRisk {
+  level: 'low' | 'medium' | 'high'
+  reasons: string[]
+  no_shows: number
+  cancellations: number
+  stays: number
 }
 
 export interface BookingDetail extends BookingSummary {

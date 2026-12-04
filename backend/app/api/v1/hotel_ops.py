@@ -146,11 +146,11 @@ async def today_view(hotel: CurrentHotel, session: SessionDep) -> dict[str, Any]
     return {
         "date": today.isoformat(),
         "hotel_status": hotel.status.value,
-        "arrivals": await booking_view.summaries(session, list(arrivals)),
-        "departures": await booking_view.summaries(session, list(departures)),
-        "in_house": await booking_view.summaries(session, list(in_house)),
-        "overdue_arrivals": await booking_view.summaries(session, list(overdue)),
-        "new_bookings": await booking_view.summaries(session, list(recent)[:10]),
+        "arrivals": await booking_view.summaries(session, list(arrivals), with_risk=True),
+        "departures": await booking_view.summaries(session, list(departures), with_risk=True),
+        "in_house": await booking_view.summaries(session, list(in_house), with_risk=True),
+        "overdue_arrivals": await booking_view.summaries(session, list(overdue), with_risk=True),
+        "new_bookings": await booking_view.summaries(session, list(recent)[:10], with_risk=True),
         "stats": {
             "total_rooms": total_rooms,
             "occupied_tonight": occupied,
@@ -200,7 +200,7 @@ async def list_bookings(
         )
     ).all()
     return {
-        "items": await booking_view.summaries(session, list(rows)),
+        "items": await booking_view.summaries(session, list(rows), with_risk=True),
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -210,7 +210,7 @@ async def list_bookings(
 @router.get("/bookings/{code}")
 async def booking_detail(code: str, hotel: CurrentHotel, session: SessionDep) -> dict[str, Any]:
     booking = await _hotel_booking(session, hotel, code)
-    return await booking_view.detail(session, booking)
+    return await booking_view.detail(session, booking, with_risk=True)
 
 
 class TokenIn(BaseModel):
