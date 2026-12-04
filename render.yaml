@@ -69,6 +69,8 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false # e.g. AUREVIA <no-reply@yourdomain.com>
+      - key: BREVO_API_KEY
+        sync: false # Brevo v3 HTTPS API key (port 443; avoids Render Free SMTP port blocks)
       - key: S3_ENDPOINT
         sync: false # Supabase S3 endpoint or Cloudflare R2 endpoint
       - key: S3_PUBLIC_URL

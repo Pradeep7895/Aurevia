@@ -1,10 +1,15 @@
-"""Transactional email. SMTP (Mailpit in development). Failures are logged, never raised."""
+"""Transactional email. Brevo HTTPS API (cloud) or SMTP (Mailpit in dev). Failures are logged, never raised."""
 
 import asyncio
+import base64
 import html
 import logging
 import smtplib
 from email.message import EmailMessage
+from email.utils import parseaddr
+from typing import Any
+
+import httpx
 
 from app.core.config import get_settings
 
@@ -66,16 +71,52 @@ def _send_sync(
         smtp.send_message(msg)
 
 
+async def _send_brevo_api(
+    to: str, subject: str, html_body: str, attachments: list[tuple[str, bytes, str]] | None
+) -> None:
+    settings = get_settings()
+    sender_name, sender_email = parseaddr(settings.smtp_from)
+    sender: dict[str, str] = {"email": sender_email or settings.smtp_from}
+    if sender_name:
+        sender["name"] = sender_name
+    payload: dict[str, Any] = {
+        "sender": sender,
+        "to": [{"email": to}],
+        "subject": " ".join(subject.splitlines()),
+        "htmlContent": html_body,
+    }
+    if attachments:
+        payload["attachment"] = [
+            {"name": filename, "content": base64.b64encode(data).decode("ascii")}
+            for filename, data, _mime in attachments
+        ]
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "api-key": settings.brevo_api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            json=payload,
+        )
+        resp.raise_for_status()
+
+
 async def send_email(
     to: str,
     subject: str,
     html_body: str,
     attachments: list[tuple[str, bytes, str]] | None = None,
 ) -> bool:
-    if get_settings().app_env == "test":
+    settings = get_settings()
+    if settings.app_env == "test":
         return True
     try:
-        await asyncio.to_thread(_send_sync, to, subject, html_body, attachments)
+        if settings.brevo_api_key:
+            await _send_brevo_api(to, subject, html_body, attachments)
+        else:
+            await asyncio.to_thread(_send_sync, to, subject, html_body, attachments)
         return True
     except Exception as exc:  # noqa: BLE001 - email must never break a request
         logger.warning("Email to %s failed: %s", to, exc)

@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = False
     smtp_use_ssl: bool = False
     smtp_from: str = "AUREVIA <no-reply@aurevia.local>"
+    brevo_api_key: str = ""
     sms_provider: str = "none"
     sms_api_key: str = ""
 

@@ -128,3 +128,69 @@ async def test_inline_worker_runs_review_summary_refresh(monkeypatch: pytest.Mon
     monkeypatch.setattr(tasks, "_sessionmaker", sessionmaker)
     await tasks._run_inline("refresh_review_summaries", ("hotel-1",), None)
     assert calls == [(sessionmaker, "hotel-1")]
+
+
+async def test_brevo_https_api_sends_sender_and_base64_attachment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    import httpx
+
+    from app.services import email as email_service
+
+    captured: dict[str, object] = {}
+
+    class _Resp:
+        def raise_for_status(self) -> None:
+            return None
+
+    async def _fake_post(
+        url: str, *, headers: dict[str, str], json: dict[str, object]
+    ) -> _Resp:
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["json"] = json
+        return _Resp()
+
+    fake_client = MagicMock()
+    fake_client.post = AsyncMock(side_effect=_fake_post)
+    fake_cm = MagicMock()
+    fake_cm.__aenter__ = AsyncMock(return_value=fake_client)
+    fake_cm.__aexit__ = AsyncMock(return_value=None)
+
+    monkeypatch.setattr(
+        email_service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            app_env="production",
+            brevo_api_key="xkeysib-test-123",
+            smtp_from="AUREVIA <pradeepchaudhary789591@gmail.com>",
+        ),
+    )
+    monkeypatch.setattr(httpx, "AsyncClient", lambda timeout=15.0: fake_cm)
+
+    ok = await email_service.send_email(
+        "guest@example.com",
+        "Booking confirmed\nHMS-123",
+        "<p>Voucher</p>",
+        [("HMS-123-voucher.pdf", b"%PDF-test", "application/pdf")],
+    )
+    assert ok is True
+    assert captured["url"] == "https://api.brevo.com/v3/smtp/email"
+    assert captured["headers"] == {
+        "api-key": "xkeysib-test-123",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    body = captured["json"]
+    assert isinstance(body, dict)
+    assert body["sender"] == {
+        "email": "pradeepchaudhary789591@gmail.com",
+        "name": "AUREVIA",
+    }
+    assert body["to"] == [{"email": "guest@example.com"}]
+    assert body["subject"] == "Booking confirmed HMS-123"
+    assert body["attachment"] == [
+        {"name": "HMS-123-voucher.pdf", "content": "JVBERi10ZXN0"}
+    ]
