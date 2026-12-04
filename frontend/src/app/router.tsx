@@ -7,6 +7,7 @@ import {
   CreditCard,
   LayoutDashboard,
   LayoutGrid,
+  MessageCircleQuestion,
   MessageSquareWarning,
   ScrollText,
   Settings,
@@ -89,6 +90,12 @@ const HotelReviews = lazy(() =>
     default: m.HotelReviewsPage,
   })),
 )
+const HotelQuestions = lazy(() =>
+  import('@/features/hotel-dashboard/QuestionsPage').then((m) => ({ default: m.QuestionsPage })),
+)
+const HotelDeals = lazy(() =>
+  import('@/features/hotel-dashboard/DealsPage').then((m) => ({ default: m.DealsPage })),
+)
 const HotelEarnings = lazy(() =>
   import('@/features/hotel-dashboard/EarningsPage').then((m) => ({ default: m.EarningsPage })),
 )
@@ -132,9 +139,11 @@ const hotelNav: NavEntry[] = [
   { to: '/hotel/bookings', label: 'Bookings', icon: CalendarCheck },
   { to: '/hotel/grid', label: 'Room grid', icon: LayoutGrid },
   { to: '/hotel/rates', label: 'Rates calendar', icon: CalendarDays },
+  { to: '/hotel/deals', label: 'Deals', icon: TicketPercent },
   { to: '/hotel/rooms', label: 'Rooms & plans', icon: BedDouble },
   { to: '/hotel/property', label: 'Property', icon: Building2 },
   { to: '/hotel/reviews', label: 'Reviews', icon: Star },
+  { to: '/hotel/questions', label: 'Questions', icon: MessageCircleQuestion },
   { to: '/hotel/earnings', label: 'Earnings', icon: BarChart3 },
   { to: '/hotel/assistant', label: 'Assistant', icon: Sparkles },
 ]
@@ -297,6 +306,22 @@ export const router = createBrowserRouter([
         element: (
           <S>
             <HotelReviews />
+          </S>
+        ),
+      },
+      {
+        path: 'questions',
+        element: (
+          <S>
+            <HotelQuestions />
+          </S>
+        ),
+      },
+      {
+        path: 'deals',
+        element: (
+          <S>
+            <HotelDeals />
           </S>
         ),
       },

@@ -694,6 +694,7 @@ async def change_dates(
         "coupon_code": old_pb.get("coupon_code"),
         "points_used": old_pb.get("points_used", 0),
         "points_discount": old_pb.get("points_discount", 0),
+        "deal": old_pb.get("deal"),
     }
     booking.cancellation_policy = {
         **booking.cancellation_policy,

@@ -17,6 +17,7 @@ from app.models import (
     ChildPolicy,
     FloorBand,
     Hotel,
+    HotelDeal,
     HotelDocument,
     HotelPhoto,
     RatePlan,
@@ -33,6 +34,7 @@ from app.schemas.hotel import (
     BulkRoomsIn,
     ChildPoliciesIn,
     ChildPolicyOut,
+    DealIn,
     DocumentOut,
     FloorBandOut,
     FloorBandsIn,
@@ -53,6 +55,7 @@ from app.schemas.hotel import (
     SeasonRuleIn,
     SeasonRuleOut,
 )
+from app.services import deals as deal_service
 from app.services import storage
 from app.services.audit import audit
 from app.services.geo import hotel_coords, point
@@ -61,7 +64,7 @@ from app.services.notifications import notify_admins
 router = APIRouter(prefix="/hotel", tags=["hotel: manage"])
 
 
-async def _owned[M: (RoomType, Room, Addon, SeasonRule, HotelPhoto)](
+async def _owned[M: (RoomType, Room, Addon, SeasonRule, HotelPhoto, HotelDeal)](
     session: AsyncSession, model: type[M], obj_id: uuid.UUID, hotel: Hotel
 ) -> M:
     obj = await session.get(model, obj_id)
@@ -601,3 +604,32 @@ async def submit_for_approval(
     )
     await session.commit()
     return await onboarding_status(hotel, session)
+
+
+# ------------------------------------------------------------------ deals
+
+
+@router.get("/deals")
+async def list_deals(hotel: CurrentHotel, session: SessionDep) -> list[dict[str, Any]]:
+    rows = await session.scalars(
+        select(HotelDeal)
+        .where(HotelDeal.hotel_id == hotel.id)
+        .order_by(HotelDeal.is_active.desc(), HotelDeal.created_at.desc())
+    )
+    return [deal_service.deal_out(d) for d in rows]
+
+
+@router.post("/deals", status_code=201)
+async def create_deal(data: DealIn, hotel: CurrentHotel, session: SessionDep) -> dict[str, Any]:
+    deal = HotelDeal(hotel_id=hotel.id, **data.model_dump())
+    session.add(deal)
+    await session.commit()
+    return deal_service.deal_out(deal)
+
+
+@router.delete("/deals/{deal_id}", response_model=Message)
+async def end_deal(deal_id: uuid.UUID, hotel: CurrentHotel, session: SessionDep) -> Message:
+    deal = await _owned(session, HotelDeal, deal_id, hotel)
+    deal.is_active = False  # kept for the bookings that used it
+    await session.commit()
+    return Message(message="Deal ended.")

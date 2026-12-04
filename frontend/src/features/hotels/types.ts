@@ -82,6 +82,7 @@ export interface HotelDetail {
   rating_avg: number
   rating_count: number
   sub_ratings: Record<string, number>
+  deals?: { name: string; discount_pct: number; description: string }[]
   ai_review_summary: {
     summary?: string
     pros?: string[]
@@ -195,6 +196,7 @@ export interface Quote {
   coupon_code: string | null
   points_used?: number
   points_discount?: number
+  deal?: { name: string; discount_pct: number; amount: number } | null
   tax: number
   total: number
   payable_now: number

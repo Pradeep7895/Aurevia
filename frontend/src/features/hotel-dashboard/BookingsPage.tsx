@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { PageHeader } from '@/app/DashboardLayout'
+import { RiskBadge } from '@/components/risk-badge'
 import { EmptyState, ErrorState, StatusBadge } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -96,7 +97,11 @@ export function BookingTable({
               onKeyDown={(e) => e.key === 'Enter' && onOpen(b.code)}
             >
               <TableCell className="font-mono text-xs font-semibold">{b.code}</TableCell>
-              <TableCell>{b.guest_name ?? '—'}</TableCell>
+              <TableCell>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {b.guest_name ?? '—'} <RiskBadge risk={b.guest_risk} />
+                </span>
+              </TableCell>
               {showHotel ? <TableCell>{b.hotel_name}</TableCell> : null}
               <TableCell className="whitespace-nowrap">
                 {shortDate(b.check_in)} → {shortDate(b.check_out)}

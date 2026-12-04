@@ -234,7 +234,7 @@ async def user_detail(user_id: uuid.UUID, session: SessionDep, _: AdminUser) -> 
     return {
         **_user_row(user),
         "loyalty_points": user.loyalty_points,
-        "bookings": await booking_view.summaries(session, list(bookings)),
+        "bookings": await booking_view.summaries(session, list(bookings), with_risk=True),
         "hotel": {"id": str(hotel.id), "name": hotel.name, "status": hotel.status.value}
         if hotel
         else None,
@@ -348,7 +348,7 @@ async def list_bookings(
         )
     ).all()
     return {
-        "items": await booking_view.summaries(session, list(rows)),
+        "items": await booking_view.summaries(session, list(rows), with_risk=True),
         "total": total,
         "page": page,
         "page_size": page_size,

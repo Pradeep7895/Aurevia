@@ -17,6 +17,8 @@ from app.models import Addon, Hotel, Landmark
 from app.models.enums import HotelStatus, PropertyType
 from app.schemas.booking import QuoteRequest
 from app.services import search as search_service
+from app.services.deals import active_deals
+from app.services.deals import describe as describe_deal
 from app.services.geo import hotel_coords
 from app.services.inventory import free_counts_by_hotel
 from app.services.quote import build_quote, get_bookable_hotel, room_availability
@@ -253,6 +255,10 @@ async def hotel_detail(
         "rating_count": hotel.rating_count,
         "sub_ratings": hotel.sub_ratings,
         "ai_review_summary": hotel.ai_review_summary,
+        "deals": [
+            {"name": d.name, "discount_pct": d.discount_pct, "description": describe_deal(d)}
+            for d in await active_deals(session, hotel.id)
+        ],
         "photos": [
             {"url": p.url, "caption": p.caption} for p in hotel.photos if p.room_type_id is None
         ],

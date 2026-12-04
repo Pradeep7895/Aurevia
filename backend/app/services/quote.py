@@ -12,7 +12,7 @@ from app.core.errors import AppError, NotFoundError
 from app.models import Addon, Coupon, Hotel, RatePlan, User
 from app.models.enums import HotelStatus, PaymentOption
 from app.schemas.booking import QuoteRequest, RoomSelection
-from app.services import pricing
+from app.services import deals, pricing
 from app.services.coupons import validate_coupon
 from app.services.inventory import (
     Band,
@@ -23,6 +23,7 @@ from app.services.inventory import (
     load_pricing,
     plan_of,
 )
+from app.services.risk import guest_risk
 
 
 @dataclass
@@ -47,6 +48,7 @@ class Quote:
     cancellation: dict[str, Any]
     nights: int
     points_used: int = 0
+    deal: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         t = self.totals
@@ -81,6 +83,7 @@ class Quote:
             "coupon_code": self.coupon.code if self.coupon else None,
             "points_used": self.points_used,
             "points_discount": self.points_used * pricing.POINT_VALUE,
+            "deal": self.deal,
             "tax": t.tax,
             "total": t.total,
             "payable_now": self.payable_now,
@@ -247,13 +250,27 @@ async def build_quote(
     coupon: Coupon | None = None
     discount = 0
     points_used = 0
+    deal_row: dict[str, Any] | None = None
     if fixed_discount is not None:
         discount = min(fixed_discount, pre_discount)
     else:
+        deal = deals.best_deal(
+            await deals.active_deals(session, hotel.id), req.check_in, req.check_out, date.today()
+        )
+        if deal is not None:
+            amount = pricing.round_rupee(pre_discount * deal.discount_pct / 100)
+            deal_row = {"name": deal.name, "discount_pct": deal.discount_pct, "amount": amount}
+            discount = amount
         if req.coupon_code:
-            coupon, discount = await validate_coupon(
-                session, req.coupon_code, user_id, hotel.id, pre_discount, for_update=lock_coupon
+            coupon, coupon_amount = await validate_coupon(
+                session,
+                req.coupon_code,
+                user_id,
+                hotel.id,
+                pre_discount - discount,
+                for_update=lock_coupon,
             )
+            discount += coupon_amount
         if req.use_points and user_id is not None:
             stmt = select(User.loyalty_points).where(User.id == user_id)
             balance = int(
@@ -268,6 +285,13 @@ async def build_quote(
         raise AppError("PAYMENT_OPTION_UNAVAILABLE", "This hotel doesn't accept pay-at-hotel.")
     if option == PaymentOption.PART and not hotel.part_pay_enabled:
         raise AppError("PAYMENT_OPTION_UNAVAILABLE", "This hotel doesn't accept part payment.")
+    if option == PaymentOption.PAY_AT_HOTEL and user_id is not None and fixed_discount is None:
+        risk = (await guest_risk(session, {user_id}))[user_id]
+        if risk["level"] == "high":
+            raise AppError(
+                "PAY_ONLINE_REQUIRED",
+                "Pay-at-hotel isn't available for this booking. Please pay online.",
+            )
     now_amount = pricing.payable_now(totals.total, option.value, hotel.part_pay_pct)
 
     # the strictest policy across the selected plans applies to the whole booking
@@ -298,6 +322,7 @@ async def build_quote(
         cancellation=cancellation,
         nights=nights,
         points_used=points_used,
+        deal=deal_row,
     )
 
 

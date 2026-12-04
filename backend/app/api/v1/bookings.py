@@ -86,7 +86,7 @@ async def my_bookings(
 @router.get("/bookings/{code}")
 async def booking_detail(code: str, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
     booking = await booking_view.get_booking_for(session, code, user)
-    return await booking_view.detail(session, booking)
+    return await booking_view.detail(session, booking, with_risk=user.role != Role.GUEST)
 
 
 @router.get("/bookings/{code}/checkout")

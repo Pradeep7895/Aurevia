@@ -332,3 +332,25 @@ class OnboardingStatus(BaseModel):
 
 class PhotoOrderIn(BaseModel):
     photo_ids: list[uuid.UUID]
+
+
+class DealIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    discount_pct: int = Field(ge=1, le=50)
+    min_days_ahead: int | None = Field(default=None, ge=1, le=365)
+    max_days_ahead: int | None = Field(default=None, ge=0, le=60)
+    min_nights: int | None = Field(default=None, ge=2, le=30)
+    stay_from: date | None = None
+    stay_to: date | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "DealIn":
+        if (
+            self.min_days_ahead is not None
+            and self.max_days_ahead is not None
+            and self.min_days_ahead > self.max_days_ahead
+        ):
+            raise ValueError("min_days_ahead can't be more than max_days_ahead")
+        if self.stay_from and self.stay_to and self.stay_to < self.stay_from:
+            raise ValueError("stay_to must be on or after stay_from")
+        return self

@@ -12,6 +12,7 @@ import {
   Plus,
   Share2,
   ShieldCheck,
+  TicketPercent,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -29,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAvailability, useHotel } from '@/features/hotels/api'
 import type { Party, Quote, RoomSelection } from '@/features/hotels/types'
 import { Gallery } from '@/features/hotel/Gallery'
+import { QuestionsSection } from '@/features/hotel/QuestionsSection'
 import { ReviewsSection } from '@/features/hotel/ReviewsSection'
 import { RoomPicker } from '@/features/hotel/RoomPicker'
 import { DateRangeField } from '@/features/search/DateRangeField'
@@ -285,6 +287,22 @@ export function HotelPage() {
               ) : null}
               {hotel.pay_at_hotel ? <Badge variant="outline">Pay at hotel available</Badge> : null}
             </div>
+            {hotel.deals?.length ? (
+              <ul className="mt-4 grid gap-2" aria-label="Deals">
+                {hotel.deals.map((d) => (
+                  <li
+                    key={d.name}
+                    className="border-success/30 bg-success/10 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm"
+                  >
+                    <TicketPercent className="text-success mt-0.5 size-4 shrink-0" />
+                    <span>
+                      <span className="font-semibold">{d.name}:</span> {d.description}. Applied
+                      automatically at checkout.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </section>
 
           <section aria-labelledby="rooms-title" id="rooms" className="scroll-mt-24">
@@ -467,6 +485,7 @@ export function HotelPage() {
           </section>
 
           <ReviewsSection hotel={hotel} />
+          <QuestionsSection hotelId={hotel.id} />
         </div>
 
         <aside aria-label="Your booking" className="lg:sticky lg:top-24 lg:self-start">
@@ -529,6 +548,7 @@ export function HotelPage() {
 }
 
 export function QuoteSummary({ quote }: { quote: Quote }) {
+  const couponOff = quote.discount - (quote.points_discount ?? 0) - (quote.deal?.amount ?? 0)
   return (
     <div className="grid gap-3 text-sm">
       {quote.rooms.map((r, i) => (
@@ -553,12 +573,18 @@ export function QuoteSummary({ quote }: { quote: Quote }) {
           <span className="tabular-nums">{formatINR(a.total)}</span>
         </div>
       ))}
-      {quote.discount - (quote.points_discount ?? 0) ? (
+      {quote.deal ? (
+        <div className="text-success flex justify-between">
+          <span>
+            {quote.deal.name} · {quote.deal.discount_pct}% off
+          </span>
+          <span className="tabular-nums">−{formatINR(quote.deal.amount)}</span>
+        </div>
+      ) : null}
+      {couponOff ? (
         <div className="text-success flex justify-between">
           <span>Coupon {quote.coupon_code}</span>
-          <span className="tabular-nums">
-            −{formatINR(quote.discount - (quote.points_discount ?? 0))}
-          </span>
+          <span className="tabular-nums">−{formatINR(couponOff)}</span>
         </div>
       ) : null}
       {quote.points_discount ? (

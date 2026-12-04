@@ -10,6 +10,7 @@ from app.models.booking import (
     HotelCancelRequest,
     RoomHold,
 )
+from app.models.engagement import HotelDeal, HotelQuestion
 from app.models.hotel import (
     Addon,
     Amenity,
@@ -57,8 +58,10 @@ __all__ = [
     "FolioCharge",
     "Hotel",
     "HotelCancelRequest",
+    "HotelDeal",
     "HotelDocument",
     "HotelPhoto",
+    "HotelQuestion",
     "Landmark",
     "LedgerEntry",
     "Notification",

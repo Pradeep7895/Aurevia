@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { PageHeader } from '@/app/DashboardLayout'
 import { Stat } from '@/components/stat'
+import { RiskBadge } from '@/components/risk-badge'
 import { ErrorState, StatusBadge } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -52,7 +53,10 @@ function List({ title, items, empty }: { title: string; items: BookingSummary[];
               className="hover:bg-muted flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm"
             >
               <span className="min-w-0">
-                <span className="block truncate font-semibold">{b.guest_name ?? 'Guest'}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate font-semibold">{b.guest_name ?? 'Guest'}</span>
+                  <RiskBadge risk={b.guest_risk} />
+                </span>
                 <span className="text-muted-foreground block text-xs">
                   {b.code} · {shortDate(b.check_in)} → {shortDate(b.check_out)} · {b.rooms_count}{' '}
                   room{b.rooms_count === 1 ? '' : 's'}
