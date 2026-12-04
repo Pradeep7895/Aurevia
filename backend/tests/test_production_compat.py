@@ -110,3 +110,21 @@ def test_cron_tick_endpoint_disabled_without_secret_and_blocks_bad_secret(
     )
     res_bad = client.post("/api/v1/internal/cron/tick", headers={"X-Cron-Secret": "wrong-secret"})
     assert res_bad.status_code == 403
+
+
+async def test_inline_worker_runs_review_summary_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On free-tier hosts jobs run inline; the summary job lives outside workers/jobs.py."""
+    from app.agent import summaries
+    from app.services import tasks
+
+    calls: list[tuple[object, ...]] = []
+
+    async def fake_refresh(ctx: dict[str, object], hotel_id: str | None = None) -> int:
+        calls.append((ctx["sessionmaker"], hotel_id))
+        return 1
+
+    sessionmaker = MagicMock()
+    monkeypatch.setattr(summaries, "refresh_review_summaries", fake_refresh)
+    monkeypatch.setattr(tasks, "_sessionmaker", sessionmaker)
+    await tasks._run_inline("refresh_review_summaries", ("hotel-1",), None)
+    assert calls == [(sessionmaker, "hotel-1")]

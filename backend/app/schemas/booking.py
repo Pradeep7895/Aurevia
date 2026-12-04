@@ -51,6 +51,7 @@ class QuoteRequest(StayDates):
     addons: list[AddonSelection] = Field(default_factory=list, max_length=20)
     coupon_code: str | None = Field(default=None, max_length=30)
     payment_option: PaymentOption = PaymentOption.FULL
+    use_points: bool = False
 
 
 class GuestDetails(BaseModel):

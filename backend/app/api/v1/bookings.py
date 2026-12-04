@@ -14,7 +14,7 @@ from app.core.errors import AppError
 from app.core.redis import get_redis
 from app.models import Booking, Hotel
 from app.models.enums import BookingStatus, Role
-from app.schemas.booking import CancelRequest, CheckoutRequest, CheckoutResponse
+from app.schemas.booking import CancelRequest, CheckoutRequest, CheckoutResponse, StayDates
 from app.services import booking as booking_service
 from app.services import booking_view, documents
 
@@ -109,6 +109,26 @@ async def cancel(
 ) -> dict[str, Any]:
     booking = await booking_view.get_booking_for(session, code, user)
     return await booking_service.cancel_booking(session, booking, user.id, data.reason)
+
+
+@router.post("/bookings/{code}/change-preview")
+async def change_preview(
+    code: str, data: StayDates, user: GuestUser, session: SessionDep
+) -> dict[str, Any]:
+    booking = await booking_view.get_booking_for(session, code, user)
+    return await booking_service.change_dates(
+        session, booking, data.check_in, data.check_out, user.id, apply=False
+    )
+
+
+@router.post("/bookings/{code}/change-dates")
+async def change_dates(
+    code: str, data: StayDates, user: GuestUser, session: SessionDep
+) -> dict[str, Any]:
+    booking = await booking_view.get_booking_for(session, code, user)
+    return await booking_service.change_dates(
+        session, booking, data.check_in, data.check_out, user.id, apply=True
+    )
 
 
 async def _doc_booking(code: str, user: CurrentUser, session: SessionDep) -> tuple[Booking, Hotel]:

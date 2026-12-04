@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.models import Booking, Coupon, CouponRedemption
-from app.services.pricing import coupon_discount
+from app.services.pricing import POINT_VALUE, coupon_discount
 
 
 async def validate_coupon(
@@ -60,7 +60,7 @@ async def reserve_coupon(session: AsyncSession, coupon: Coupon, booking: Booking
             coupon_id=coupon.id,
             user_id=booking.guest_user_id,
             booking_id=booking.id,
-            amount=booking.discount,
+            amount=booking.discount - booking.points_redeemed * POINT_VALUE,
         )
     )
 

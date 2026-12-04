@@ -146,6 +146,9 @@ def occupancy_for(caps: RoomCaps, party: Party, rules: list[ChildRule]) -> Occup
     )
 
 
+POINT_VALUE = 100  # paise: 1 loyalty point = ₹1 off
+
+
 # --------------------------------------------------------------------------- nightly prices
 
 

@@ -69,10 +69,13 @@ function useCountdown(until: string | null) {
 export function CheckoutPage() {
   const draft = useMemo(() => loadDraft(), [])
   const user = useAuthStore((s) => s.user)
+  const setUser = useAuthStore((s) => s.setUser)
   const navigate = useNavigate()
   const [option, setOption] = useState<'full' | 'part' | 'pay_at_hotel'>('full')
   const [coupon, setCoupon] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null)
+  const [usePoints, setUsePoints] = useState(false)
+  const points = user?.loyalty_points ?? 0
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<CheckoutResponse | null>(null)
   const [busy, setBusy] = useState(false)
@@ -90,6 +93,7 @@ export function CheckoutPage() {
         addons: draft.addons,
         coupon_code: appliedCoupon,
         payment_option: option,
+        use_points: usePoints,
       }
     : null
   const quote = useQuery({
@@ -148,6 +152,9 @@ export function CheckoutPage() {
         },
       })
       setPending(res)
+      const spent = quote.data?.points_used ?? 0
+      if (user && spent)
+        setUser({ ...user, loyalty_points: Math.max(0, user.loyalty_points - spent) })
       if (res.status === 'confirmed') {
         clearDraft()
         toast.success('Booking confirmed! Pay at the hotel.')
@@ -409,6 +416,19 @@ export function CheckoutPage() {
                 >
                   Remove coupon
                 </button>
+              ) : null}
+              {points > 0 ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={usePoints}
+                    onCheckedChange={(c) => setUsePoints(c === true)}
+                    disabled={!!pending}
+                  />
+                  <span>
+                    Use my {points.toLocaleString('en-IN')} loyalty points{' '}
+                    <span className="text-muted-foreground">(1 point = ₹1 off)</span>
+                  </span>
+                </label>
               ) : null}
               {quote.data && option !== 'full' ? (
                 <div className="bg-muted/60 rounded-lg p-3 text-sm">

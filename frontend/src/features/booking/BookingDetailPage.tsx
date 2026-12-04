@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   CalendarPlus,
+  CalendarRange,
   CheckCircle2,
   Download,
   FileText,
@@ -30,6 +31,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { canChangeDates, ChangeDatesDialog } from '@/features/booking/ChangeDatesDialog'
 import { MockPaymentDialog } from '@/features/booking/MockPaymentDialog'
 import type { BookingDetail, CancelPreview } from '@/features/booking/types'
 import { usePayment } from '@/features/booking/usePayment'
@@ -111,6 +113,7 @@ export function BookingDetailPage() {
   const qc = useQueryClient()
   const { data: b, isPending, error, refetch } = useBooking(code)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [changeOpen, setChangeOpen] = useState(false)
   const [preview, setPreview] = useState<CancelPreview | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -367,6 +370,11 @@ export function BookingDetailPage() {
                   <Phone className="size-4" /> Call the hotel
                 </a>
               ) : null}
+              {canChangeDates(b) ? (
+                <Button variant="outline" onClick={() => setChangeOpen(true)}>
+                  <CalendarRange /> Change dates
+                </Button>
+              ) : null}
               {['confirmed', 'pending_payment'].includes(b.status) ? (
                 <Button variant="outline" className="text-destructive" onClick={openCancel}>
                   <XCircle /> Cancel booking
@@ -421,6 +429,7 @@ export function BookingDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {changeOpen ? <ChangeDatesDialog b={b} onClose={() => setChangeOpen(false)} /> : null}
       <MockPaymentDialog order={mockOrder} onResult={resolveMock} />
     </div>
   )

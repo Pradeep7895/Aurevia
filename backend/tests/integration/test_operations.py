@@ -6,6 +6,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.hotel_ops import today_ist
 from app.core.security import create_access_token
 from app.models import Booking
 from app.models.enums import Role
@@ -35,7 +36,7 @@ async def _confirmed_booking(client: AsyncClient, session: AsyncSession) -> dict
     await session.execute(
         update(Booking)
         .where(Booking.code == res["booking_code"])
-        .values(check_in=date.today(), check_out=date.today() + timedelta(days=nights))
+        .values(check_in=today_ist(), check_out=today_ist() + timedelta(days=nights))
     )
     await session.commit()
     return {
@@ -292,7 +293,7 @@ async def test_review_of_stay_paid_only_at_hotel_is_held(
     await session.execute(
         update(Booking)
         .where(Booking.code == code)
-        .values(check_in=date.today(), check_out=date.today() + timedelta(days=2))
+        .values(check_in=today_ist(), check_out=today_ist() + timedelta(days=2))
     )
     await session.commit()
     ok(
@@ -336,3 +337,5 @@ async def test_review_of_stay_paid_only_at_hotel_is_held(
     )
     public = ok(await client.get(f"/api/v1/hotels/{ctx['hotel'].id}/reviews"))
     assert public["total"] == 1
+    await session.refresh(guest)
+    assert guest.loyalty_points == 50  # the review thank-you is earned once it's restored

@@ -6,10 +6,10 @@ confirm_booking (instant confirmation) -> CONFIRMED.
 
 import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,14 +34,21 @@ from app.models.enums import (
     PaymentOption,
     PaymentStatus,
 )
-from app.schemas.booking import CheckoutRequest, CheckoutResponse, RazorpayCheckout
+from app.schemas.booking import (
+    AddonSelection,
+    CheckoutRequest,
+    CheckoutResponse,
+    QuoteRequest,
+    RazorpayCheckout,
+    RoomSelection,
+)
 from app.services import payments, platform_settings
 from app.services.booking_state import transition
 from app.services.codes import booking_code
 from app.services.coupons import release_coupon, reserve_coupon
 from app.services.inventory import FreeRoom, free_rooms, load_pricing
 from app.services.notifications import notify, notify_hotel
-from app.services.pricing import refund_amount
+from app.services.pricing import free_cancellation_until, refund_amount
 from app.services.quote import build_quote
 from app.services.tasks import enqueue
 
@@ -162,6 +169,7 @@ async def checkout(
         total=t.total,
         amount_payable_now=quote.payable_now,
         coupon_id=quote.coupon.id if quote.coupon else None,
+        points_redeemed=quote.points_used,
         price_breakdown=quote.as_dict(),
         cancellation_policy=quote.cancellation,
         special_requests=req.special_requests,
@@ -175,6 +183,7 @@ async def checkout(
     await session.flush()
     if quote.coupon is not None:
         await reserve_coupon(session, quote.coupon, booking)
+    await _add_points(session, user.id, -quote.points_used)
     stay = Range(req.check_in, req.check_out)
     for priced, room in zip(quote.rooms, rooms, strict=True):
         session.add(
@@ -236,9 +245,34 @@ async def checkout(
     except AppError:
         await transition(session, booking, BookingStatus.FAILED, None, "payment order failed")
         await release_coupon(session, booking)
+        await release_points(session, booking)
         await session.commit()
         raise
     return await checkout_response(session, booking)
+
+
+async def _add_points(session: AsyncSession, user_id: uuid.UUID, delta: int) -> None:
+    if delta:
+        await session.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(loyalty_points=User.loyalty_points + delta)
+        )
+
+
+async def release_points(session: AsyncSession, booking: Booking) -> int:
+    """Give a booking's redeemed points back (cancelled, expired or failed). Idempotent."""
+    points = booking.points_redeemed
+    if points:
+        await _add_points(session, booking.guest_user_id, points)
+        booking.points_redeemed = 0
+    return points
+
+
+async def _commission_pct(session: AsyncSession, hotel: Hotel | None) -> float:
+    if hotel is not None and hotel.commission_pct is not None:
+        return float(hotel.commission_pct)
+    return float(await platform_settings.get_setting(session, "commission_pct"))
 
 
 async def _unique_code(session: AsyncSession) -> str:
@@ -257,7 +291,7 @@ async def _reassign_rooms(
     assert hotel is not None
     ctx = await load_pricing(session, hotel)
     free = await free_rooms(
-        session, [hotel.id], booking.check_in, booking.check_out, exclude_hold_booking=booking.id
+        session, [hotel.id], booking.check_in, booking.check_out, exclude_booking=booking.id
     )
     wanted = []
     for br in booking_rooms:
@@ -344,6 +378,7 @@ async def confirm_booking(
                 session, booking, BookingStatus.FAILED, None, "rooms no longer available"
             )
             await release_coupon(session, booking)
+            await release_points(session, booking)
             await payments.refund(session, booking, captured, "rooms no longer available", None)
             notify(
                 session,
@@ -366,6 +401,12 @@ async def confirm_booking(
 async def _finalise_confirmation(session: AsyncSession, booking: Booking) -> None:
     hotel = await session.get(Hotel, booking.hotel_id)
     assert hotel is not None
+    owed = int(booking.price_breakdown.get("points_used", 0))
+    if owed and not booking.points_redeemed:
+        # the hold expired (points went back) but the payment still came in: take them again.
+        # shortcut: can leave the balance negative if they were spent meanwhile; rare, so allowed.
+        await _add_points(session, booking.guest_user_id, -owed)
+        booking.points_redeemed = owed
     if booking.coupon_id:
         existing_redemption = await session.scalar(
             select(CouponRedemption.id).where(CouponRedemption.booking_id == booking.id)
@@ -374,11 +415,7 @@ async def _finalise_confirmation(session: AsyncSession, booking: Booking) -> Non
             coupon = await session.get(Coupon, booking.coupon_id, with_for_update=True)
             if coupon:
                 await reserve_coupon(session, coupon, booking)
-    pct = (
-        float(hotel.commission_pct)
-        if hotel.commission_pct is not None
-        else float(await platform_settings.get_setting(session, "commission_pct"))
-    )
+    pct = await _commission_pct(session, hotel)
     taxable = booking.total - booking.tax
     commission = round(taxable * pct / 100)
     session.add(
@@ -493,14 +530,10 @@ async def cancel_booking(
     await transition(session, booking, status, actor_id, reason or "cancelled")
     if was_pending:
         await release_coupon(session, booking)
+    points_back = await release_points(session, booking)
     refunds = await payments.refund(session, booking, refund, reason or "cancellation", actor_id)
     if refund:
-        hotel = await session.get(Hotel, booking.hotel_id)
-        pct = (
-            float(hotel.commission_pct)
-            if hotel and hotel.commission_pct is not None
-            else float(await platform_settings.get_setting(session, "commission_pct"))
-        )
+        pct = await _commission_pct(session, await session.get(Hotel, booking.hotel_id))
         commission_back = round(refund * pct / 100)
         session.add(
             LedgerEntry(
@@ -518,7 +551,8 @@ async def cancel_booking(
         booking.guest_user_id,
         "booking_cancelled",
         f"Booking {booking.code} cancelled",
-        f"Refund of ₹{refund / 100:,.0f} initiated." if refund else "No refund applies.",
+        (f"Refund of ₹{refund / 100:,.0f} initiated." if refund else "No refund applies.")
+        + (f" {points_back} points returned to your account." if points_back else ""),
         {"code": booking.code},
     )
     await notify_hotel(
@@ -532,6 +566,185 @@ async def cancel_booking(
     await session.commit()
     await enqueue("send_booking_email", str(booking.id), "cancelled")
     return {"status": booking.status.value, "refund_amount": refund, "refunds": len(refunds)}
+
+
+# ------------------------------------------------------------------ date changes
+
+
+async def change_dates(
+    session: AsyncSession,
+    booking: Booking,
+    check_in: date,
+    check_out: date,
+    actor_id: uuid.UUID,
+    *,
+    apply: bool,
+) -> dict[str, Any]:
+    """Preview (apply=False) or move a confirmed stay to new dates with the same rooms and plans.
+
+    Allowed only while free cancellation still applies, so a non-refundable rate can't be moved
+    for free. The original discount carries over. A cheaper stay refunds the difference online;
+    a dearer one adds the difference to what's due at the hotel.
+    """
+    if apply:
+        locked = await session.scalar(
+            select(Booking).where(Booking.id == booking.id).with_for_update()
+        )
+        assert locked is not None
+        booking = locked
+        await _lock_hotel(session, booking.hotel_id)
+    await session.refresh(booking, ["rooms", "addons"])
+    if booking.status != BookingStatus.CONFIRMED:
+        raise AppError("CANNOT_CHANGE", "Only upcoming confirmed bookings can be changed.", 409)
+    if (check_in, check_out) == (booking.check_in, booking.check_out):
+        raise AppError("SAME_DATES", "Pick dates different from your current stay.")
+    free_until = (booking.cancellation_policy or {}).get("free_until")
+    if not free_until or datetime.fromisoformat(free_until) <= datetime.now(UTC):
+        raise AppError(
+            "CHANGE_NOT_ALLOWED",
+            "This booking can no longer be changed online. Please contact the hotel.",
+            409,
+        )
+
+    req = QuoteRequest(
+        hotel_id=booking.hotel_id,
+        check_in=check_in,
+        check_out=check_out,
+        rooms=[
+            RoomSelection(
+                room_type_id=br.room_type_id,
+                rate_plan_id=br.rate_plan_id,
+                floor_band=br.floor_band if br.floor_guaranteed else None,
+                adults=br.adults,
+                children_ages=br.children_ages,
+            )
+            for br in booking.rooms
+        ],
+        addons=[
+            AddonSelection(addon_id=a.addon_id, quantity=a.quantity)
+            for a in booking.addons
+            if a.addon_id
+        ],
+        payment_option=booking.payment_option,
+    )
+    quote = await build_quote(
+        session,
+        req,
+        booking.guest_user_id,
+        exclude_booking=booking.id,
+        fixed_discount=booking.discount,
+    )
+    t = quote.totals
+    paid = booking.amount_paid - booking.amount_refunded
+    refund = max(0, paid - t.total)
+    result = {
+        "check_in": check_in.isoformat(),
+        "check_out": check_out.isoformat(),
+        "nights": quote.nights,
+        "old_total": booking.total,
+        "new_total": t.total,
+        "difference": t.total - booking.total,
+        "refund_amount": refund,
+        "due_at_hotel": max(0, t.total + booking.extra_charges - booking.amount_paid),
+    }
+    if not apply:
+        return result
+
+    free = await free_rooms(
+        session, [booking.hotel_id], check_in, check_out, exclude_booking=booking.id
+    )
+    current = {br.room_id for br in booking.rooms}
+    # keep the guest's own rooms where they're still free
+    free = {k: sorted(v, key=lambda r: r.id not in current) for k, v in free.items()}
+    rooms = _pick_rooms(
+        free, [(r.selection.room_type_id, r.band.min_floor, r.band.max_floor) for r in quote.rooms]
+    )
+    if rooms is None:
+        raise AppError("ROOM_UNAVAILABLE", "Those dates were just taken. Please choose again.", 409)
+
+    old_dates = f"{booking.check_in:%d %b} - {booking.check_out:%d %b}"
+    old_total, old_tax = booking.total, booking.tax
+    # deactivate first so rooms swapping between this booking's own rows can't trip the
+    # no-overlap constraint mid-update
+    for br in booking.rooms:
+        br.is_active = False
+    await session.flush()
+    stay = Range(check_in, check_out)
+    for br, priced, room in zip(booking.rooms, quote.rooms, rooms, strict=True):
+        br.room_id = room.id
+        br.floor_band = priced.band.code
+        br.nightly_prices = [{"date": d.isoformat(), "price": p} for d, p in priced.line.nights]
+        br.subtotal = priced.line.subtotal
+        br.stay_range = stay
+        br.is_active = True
+    hotel = quote.hotel
+    rules = booking.cancellation_policy.get("rules", [])
+    until = free_cancellation_until(check_in, hotel.check_in_time, rules)
+    booking.check_in, booking.check_out, booking.nights = check_in, check_out, quote.nights
+    booking.subtotal, booking.discount, booking.tax, booking.total = (
+        t.subtotal,
+        t.discount,
+        t.tax,
+        t.total,
+    )
+    booking.amount_payable_now = min(booking.amount_payable_now, t.total)
+    old_pb = booking.price_breakdown
+    booking.price_breakdown = {
+        **quote.as_dict(),
+        "coupon_code": old_pb.get("coupon_code"),
+        "points_used": old_pb.get("points_used", 0),
+        "points_discount": old_pb.get("points_discount", 0),
+    }
+    booking.cancellation_policy = {
+        **booking.cancellation_policy,
+        "free_until": until.isoformat() if until else None,
+    }
+    booking.reminder_sent = False
+    session.add(
+        BookingEvent(
+            booking_id=booking.id,
+            from_status=BookingStatus.CONFIRMED.value,
+            to_status=BookingStatus.CONFIRMED.value,
+            actor_user_id=actor_id,
+            reason=f"dates changed from {old_dates}",
+        )
+    )
+    await payments.refund(session, booking, refund, "dates changed", actor_id)
+    diff = t.total - old_total
+    if diff:
+        pct = await _commission_pct(session, hotel)
+        commission = round(((t.total - t.tax) - (old_total - old_tax)) * pct / 100)
+        session.add(
+            LedgerEntry(
+                booking_id=booking.id,
+                hotel_id=hotel.id,
+                kind="date_change",
+                gross=diff,
+                commission=commission,
+                tax=t.tax - old_tax,
+                net_to_hotel=diff - commission,
+            )
+        )
+    new_dates = f"{check_in:%d %b} - {check_out:%d %b}"
+    notify(
+        session,
+        booking.guest_user_id,
+        "booking_changed",
+        f"Booking {booking.code} moved to {new_dates}",
+        f"Refund of ₹{refund / 100:,.0f} initiated." if refund else "",
+        {"code": booking.code},
+    )
+    await notify_hotel(
+        session,
+        hotel.id,
+        "booking_changed",
+        f"Booking {booking.code} moved to {new_dates}",
+        f"Was {old_dates}.",
+        {"code": booking.code},
+    )
+    await session.commit()
+    await enqueue("send_booking_email", str(booking.id), "changed")
+    return result
 
 
 async def expire_holds(session: AsyncSession) -> int:
@@ -550,6 +763,7 @@ async def expire_holds(session: AsyncSession) -> int:
     for b in rows:
         await transition(session, b, BookingStatus.EXPIRED, None, "hold expired")
         await release_coupon(session, b)
+        await release_points(session, b)
     await session.commit()
     return len(rows)
 

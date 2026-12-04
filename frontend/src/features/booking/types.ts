@@ -88,6 +88,17 @@ export interface BookingDetail extends BookingSummary {
   folio: { description: string; amount: number; at: string }[]
 }
 
+export interface ChangePreview {
+  check_in: string
+  check_out: string
+  nights: number
+  old_total: number
+  new_total: number
+  difference: number
+  refund_amount: number
+  due_at_hotel: number
+}
+
 export interface CancelPreview {
   can_cancel: boolean
   reason?: string
