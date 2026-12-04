@@ -182,6 +182,7 @@ async def test_reserve_and_release_coupon_are_idempotent() -> None:
         guest_user_id=uuid.uuid4(),
         coupon_id=coupon.id,
         discount=15_000,
+        points_redeemed=0,
     )
     session = MagicMock()
     session.add = MagicMock()
